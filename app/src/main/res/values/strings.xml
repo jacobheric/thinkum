@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Thinkum</string>
+    <string name="tagline">The thumb is a harsh mistress.</string>
+    <string name="enable_keyboard">Enable %1$s</string>
+    <string name="keyboard_active">%1$s is active. Use the globe key to switch back.</string>
+    <string name="choose_keyboard">Choose %1$s to try it below.</string>
+    <string name="keyboard_setup">Enable %1$s, then choose it as your keyboard.</string>
+    <string name="learning_description">%1$s uses local word and word-pair counts to rank suggestions. Practice and private fields are excluded. Switch this off to pause learning and hide personal suggestions.</string>
+</resources>

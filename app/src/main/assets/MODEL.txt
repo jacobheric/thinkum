@@ -1,0 +1,10 @@
+DistilBERT base uncased (English), Apache License 2.0
+https://huggingface.co/distilbert/distilbert-base-uncased
+ONNX quantization and vocabulary from Xenova/distilbert-base-uncased
+Revision 5d73105e39e322b779ff7a8fcd11530fa579165b
+https://huggingface.co/Xenova/distilbert-base-uncased
+https://www.apache.org/licenses/LICENSE-2.0
+
+DistilBERT, a distilled version of BERT: smaller, faster, cheaper and lighter.
+Victor Sanh, Lysandre Debut, Julien Chaumond and Thomas Wolf, 2019.
+https://arxiv.org/abs/1910.01108

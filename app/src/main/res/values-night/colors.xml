@@ -1,0 +1,12 @@
+<resources>
+    <color name="surface">#101512</color>
+    <color name="panel">#1F2722</color>
+    <color name="key">#2E3732</color>
+    <color name="text">#F2F6EF</color>
+    <color name="secondary">#AEBDB4</color>
+    <color name="accent">#BEF599</color>
+    <color name="on_accent">#101512</color>
+    <color name="accent_panel">#2E4632</color>
+    <color name="pressed">#607E68</color>
+    <color name="rule">#38443B</color>
+</resources>
