@@ -60,7 +60,7 @@ class KeyboardTest {
         bench.onActivity { check(it.hasWindowFocus() && it.field.isFocused) { "Practice window lost focus" } }
     }
 
-    private fun trace(points: List<Point>) {
+    private fun trace(points: List<Point>, holdMillis: Long = 0) {
         focus()
         val start = SystemClock.uptimeMillis()
         fun send(p: Point, action: Int) {
@@ -74,6 +74,7 @@ class KeyboardTest {
             Thread.sleep(42)
             send(it, MotionEvent.ACTION_MOVE)
         }
+        if (holdMillis > 0) Thread.sleep(holdMillis)
         send(points.last(), MotionEvent.ACTION_UP)
         Thread.sleep(110)
     }
@@ -110,19 +111,25 @@ class KeyboardTest {
         inlineSuggestions()
         context()
         password()
-        tap("Switch keyboard")
+        trace(listOf(position("Space")), holdMillis = 650)
         Thread.sleep(550)
         val window = automation.executeShellCommand("dumpsys window")
         val picker = ParcelFileDescriptor.AutoCloseInputStream(window).bufferedReader().use {
             it.lineSequence().any { line -> "mCurrentFocus=" in line && "IME Switcher Menu" in line }
         }
         if (picker) {
-            report("The globe opens the system keyboard picker")
+            assertEquals("t", value())
+            report("Holding space opens the picker without typing a space")
             automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
         } else error("Missing system keyboard picker")
     }
 
     private fun typing() {
+        val space = position("Space")
+        val formerGlobe = (position("e").x + position("r").x) / 2
+        trace(listOf(Point(formerGlobe, space.y)))
+        assertEquals(" ", value())
+        draft("")
         for (key in listOf("t", "e", "h", "Space")) tap(key)
         assertEquals("the ", value())
         tap("Backspace")

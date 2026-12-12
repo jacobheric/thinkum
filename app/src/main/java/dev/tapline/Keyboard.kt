@@ -21,7 +21,7 @@ import kotlin.math.roundToInt
 
 const val BACK = "⌫"
 const val RETURN = "↵"
-const val GLOBE = "🌐"
+const val SWITCH_KEYBOARD = "Switch keyboard"
 const val SPACE = " "
 private const val SHIFT = "⇧"
 private const val FACE = "☺"
@@ -240,7 +240,7 @@ private class Board(context: Context, val press: (String) -> Unit, val glide: (L
         layout.add(Key(BACK, 2, 8.5f, 1.5f))
         var offset = 0f
         for ((code, size) in listOf((if (page == ABC) DIGITS else ABC) to 1.5f,
-            "," to 1f, GLOBE to 1f, SPACE to 3f, FACE to 1f, "." to 1f, RETURN to 1.5f)) {
+            "," to 1f, SPACE to 4f, FACE to 1f, "." to 1f, RETURN to 1.5f)) {
             layout.add(Key(code, 3, offset, size))
             offset += size
         }
@@ -250,6 +250,10 @@ private class Board(context: Context, val press: (String) -> Unit, val glide: (L
                 includeFontPadding = false
                 typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                 setOnClickListener { act(key) }
+                if (key.code == SPACE) setOnLongClickListener {
+                    press(SWITCH_KEYBOARD)
+                    true
+                }
             })
         }
         updateKeys()
@@ -259,7 +263,7 @@ private class Board(context: Context, val press: (String) -> Unit, val glide: (L
         layout.forEachIndexed { i, key ->
             val view = getChildAt(i) as TextView
             val c = key.code
-            val special = key.size > 1f || c == GLOBE || c == FACE
+            val special = key.size > 1f || c == FACE
             val held = touches.values.any { it.key == key && !it.swipe && !it.handled }
             val fill = when {
                 held -> palette.pressed
@@ -287,7 +291,6 @@ private class Board(context: Context, val press: (String) -> Unit, val glide: (L
             if (view.text != label) view.text = label
             view.contentDescription = when (c) {
                 SPACE -> "Space"
-                GLOBE -> "Switch keyboard"
                 BACK -> "Backspace"
                 RETURN -> "Enter"
                 FACE -> "Emoji"
@@ -362,13 +365,13 @@ private class Board(context: Context, val press: (String) -> Unit, val glide: (L
                     postDelayed(this, 78)
                 }
             }.also { postDelayed(it, 470) }
-        } else if (page == ABC && (key.row == 0 || key.code in listOf(".", ",", SPACE))) {
+        } else if (key.code == SPACE || page == ABC && (key.row == 0 || key.code == "." || key.code == ",")) {
             touch.hold = Runnable {
                 if (touch.swipe || touch.handled || touches[id] !== touch) return@Runnable
                 touch.handled = true
                 buzz()
                 press(when (key.code) {
-                    SPACE -> GLOBE
+                    SPACE -> SWITCH_KEYBOARD
                     "." -> "?"
                     "," -> "'"
                     else -> "1234567890"[key.start.toInt()].toString()

@@ -21,7 +21,7 @@ adb -d install -r app/build/outputs/apk/personal/app-personal.apk
 
 The first build downloads the model and runs the unit tests. You can also [run the swipe tests on your phone](bench/README.md).
 
-Open Thinkum and tap **Enable Thinkum**, then **Choose keyboard**. Tap the globe to switch back.
+Open Thinkum and tap **Enable Thinkum**, then **Choose keyboard**. To switch back, hold the spacebar or use Android’s keyboard switcher.
 
 In **Practice**, type `a penny saved` and a space. Tap ✦ to finish the saying. Backspace undoes it.
 

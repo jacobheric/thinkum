@@ -229,7 +229,7 @@ class TaplineService : InputMethodService() {
     }
 
     private fun press(key: String) {
-        if (key == GLOBE) {
+        if (key == SWITCH_KEYBOARD) {
             getSystemService(InputMethodManager::class.java).showInputMethodPicker()
             return
         }

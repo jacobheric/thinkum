@@ -4,6 +4,7 @@ import android.content.ContextWrapper
 import android.os.Bundle
 import java.util.UUID
 import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.View
 import android.widget.TextView
 import androidx.test.platform.app.InstrumentationRegistry
@@ -50,6 +51,39 @@ class ModelTest {
         } finally {
             test.deleteSharedPreferences(prefix + "settings")
             test.deleteSharedPreferences(prefix + "vocabulary")
+        }
+    }
+
+    @Test fun spacebarLayout() = inst.runOnMainSync {
+        val pressed = mutableListOf<String>()
+        val keyboard = Keyboard(inst.targetContext, { pressed.add(it) }, {}, {}, {})
+        val width = keyboard.resources.displayMetrics.widthPixels
+        fun key(name: String): View {
+            val views = arrayListOf<View>()
+            keyboard.findViewsWithText(views, name, View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+            return views.first { it.contentDescription == name }
+        }
+        keyboard.reset(Mode(true, false, false))
+        for (page in listOf("?123", "=\\<", "ABC", "Emoji", "ABC")) {
+            keyboard.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+            keyboard.layout(0, 0, width, keyboard.measuredHeight)
+            val space = key("Space")
+            val board = space.parent as View
+            val unit = board.width / 10f
+            assertTrue(space.left / unit in 2.5f..2.6f)
+            assertTrue(space.right / unit in 6.4f..6.5f)
+            assertTrue(key(",").right < space.left && space.right < key("Emoji").left)
+            val now = SystemClock.uptimeMillis()
+            for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+                val touch = MotionEvent.obtain(now, now, action, unit * 3f, space.y + space.height / 2, 0)
+                assertTrue(board.dispatchTouchEvent(touch))
+                touch.recycle()
+            }
+            assertTrue(space.performLongClick())
+            assertEquals(listOf(SPACE, SWITCH_KEYBOARD), pressed)
+            pressed.clear()
+            key(page).performClick()
         }
     }
 
