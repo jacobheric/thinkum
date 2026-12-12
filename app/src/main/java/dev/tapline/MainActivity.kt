@@ -136,10 +136,15 @@ class MainActivity : Activity() {
         }, 15)
         body.add(text("English (US)    ·    $appName ${BuildConfig.VERSION_NAME}", 13f, palette.secondary), 22)
         setContentView(scroll)
+        updateSetup()
     }
 
-    override fun onResume() {
-        super.onResume()
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) updateSetup()
+    }
+
+    private fun updateSetup() {
         val imm = getSystemService(InputMethodManager::class.java)
         val enabled = imm.enabledInputMethodList.any { it.packageName == packageName }
         val selected = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)?.startsWith("$packageName/") == true
@@ -149,7 +154,7 @@ class MainActivity : Activity() {
             else -> getString(R.string.keyboard_setup, appName)
         }
         enable.visibility = if (enabled) View.GONE else View.VISIBLE
-        choose.text = if (selected) "Switch keyboard" else "Choose keyboard"
+        choose.visibility = if (enabled && !selected) View.VISIBLE else View.GONE
     }
 
 }

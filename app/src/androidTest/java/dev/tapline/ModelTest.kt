@@ -86,7 +86,7 @@ class ModelTest {
                 }
             }
             assertTrue(space.performLongClick())
-            assertEquals(listOf(SPACE, SPACE, SPACE, SWITCH_KEYBOARD), pressed)
+            assertEquals(listOf(SPACE, SPACE, SPACE, DICTATE), pressed)
             pressed.clear()
             key(page).performClick()
         }

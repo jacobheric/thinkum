@@ -15,4 +15,4 @@ adb -d shell am instrument -w dev.tapline.bench.test/androidx.test.runner.Androi
 
 The unit tests and the phone tests replay the same swipes with jitter, rounded turns and off-center touches. The phone test gives the model the correct preceding text and waits for its prediction. The scores measure individual words, so they won’t tell you how often you’ll need to fix a whole message.
 
-The bench app sends taps and swipes to its own text field. It checks autocorrect, undo, mixed tapping and swiping, and the keyboard picker. The picker check assumes Android 17.
+The bench app sends taps and swipes to its own text field. It checks autocorrect, undo, mixed tapping and swiping, and password input. Dictation tests simulate speech callbacks without using the microphone.

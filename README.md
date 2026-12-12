@@ -21,15 +21,19 @@ adb -d install -r app/build/outputs/apk/personal/app-personal.apk
 
 The first build downloads the model and runs the unit tests. You can also [run the swipe tests on your phone](bench/README.md).
 
-Open Thinkum and tap **Enable Thinkum**, then **Choose keyboard**. To switch back, hold the spacebar or use Android’s keyboard switcher.
+Open Thinkum and tap **Enable Thinkum**, then **Choose keyboard**. Use Android’s keyboard switcher to switch back.
 
 In **Practice**, type `a penny saved` and a space. Tap ✦ to finish the saying. Backspace undoes it.
 
 Type `can we meat at the park` and pause. Tap **meat → meet** to change the word, or keep typing to ignore it.
 
+Hold the spacebar to dictate. The first time, allow microphone access and hold it again. Speak when you see **Listening**. Pause or tap space to finish. **Cancel** discards the whole take.
+
 Thinkum shows suggestions from your Android autofill provider, including Bitwarden, in the same row. [Chrome has its own autofill setting](https://support.google.com/chrome/answer/142893?co=GENIE.Platform%3DAndroid&hl=en).
 
 ## Privacy
+
+Dictation uses Android’s on-device English speech recognition. Thinkum doesn’t save audio or fall back to a cloud service.
 
 **Learn my style** is on by default. After you use a phrase twice, Thinkum can suggest the rest when you type the first few words. Unsent drafts count, and suggestions can carry across apps. Practice and private fields are excluded.
 

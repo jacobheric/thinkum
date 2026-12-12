@@ -69,6 +69,20 @@ class EngineTest {
         assertEquals("meat and meet at home!  ", edit.applyTo("meat and meat at home!  "))
     }
 
+    @Test fun dictationSpacing() {
+        for ((before, after, expected) in listOf(
+            Triple("", "", "see you "),
+            Triple("OK", "", " see you "),
+            Triple("OK ", "", "see you "),
+            Triple("(", ")", "see you"),
+            Triple("I'll", " soon", " see you"),
+            Triple("I'll ", "there", "see you "),
+            Triple("I'll ", "!", "see you")
+        )) {
+            assertEquals(expected, Cursor(before, after, 0).insertion("see you"))
+        }
+    }
+
     @Test fun swipeWithNoise() {
         for (word in listOf("hello", "thanks", "tomorrow", "where", "coffee", "text", "home", "love", "good", "you")) {
             val points = word.mapIndexed { i, c -> centers.getValue(c).let { Pt(it.x + .15f, it.y + if (i % 2 == 0) .1f else -.1f) } }

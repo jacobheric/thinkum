@@ -1,7 +1,11 @@
 package dev.tapline
 
+import android.Manifest.permission.RECORD_AUDIO
+import android.content.Intent
+import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.inputmethodservice.InputMethodService
 import android.os.Bundle
+import android.speech.SpeechRecognizer
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowInsetsController
@@ -10,7 +14,6 @@ import android.view.inputmethod.InlineSuggestion
 import android.view.inputmethod.InlineSuggestionsRequest
 import android.view.inputmethod.InlineSuggestionsResponse
 import android.view.inputmethod.InputConnection
-import android.view.inputmethod.InputMethodManager
 import kotlinx.coroutines.*
 
 private val fragment = Regex("[a-zA-Z'’]+$")
@@ -29,6 +32,13 @@ data class Cursor(val before: String, val after: String, val offset: Int) {
     val canProofread get() = plain.findAll(line).take(3).count() == 3
 
     fun canSuggest(mode: Mode) = mode.words && !mode.private && allowAI
+
+    fun insertion(text: String): String {
+        val prefix = if (before.isNotEmpty() && !before.last().isWhitespace() && before.last() !in "([\"" &&
+            text.first() !in ".,?!;:") " " else ""
+        val suffix = if (after.isEmpty() || after.first().isLetterOrDigit()) " " else ""
+        return prefix + text + suffix
+    }
 
     fun learning(text: String, append: Boolean = false): Pair<String, String>? {
         if (after.isNotEmpty() || sensitive.containsMatchIn(line)) return null
@@ -65,6 +75,7 @@ class TaplineService : InputMethodService() {
     private var shown = false
     private var correctionEnabled = true
     private var autoCaps = false
+    private var dictation: Dictation? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -82,7 +93,10 @@ class TaplineService : InputMethodService() {
         window?.window?.insetsController?.setSystemBarsAppearance(
             if (resources.configuration.isNightModeActive) 0 else light, light
         )
-        keyboard = Keyboard(this, ::press, ::glide, ::pick) { refresh(swipes = alternatives) }
+        keyboard = Keyboard(this, ::press, ::glide, ::pick) {
+            cancelDictation()
+            refresh(swipes = alternatives)
+        }
         return keyboard
     }
 
@@ -90,6 +104,7 @@ class TaplineService : InputMethodService() {
         autofillRequest(uiExtras)
 
     override fun onInlineSuggestionsResponse(response: InlineSuggestionsResponse): Boolean {
+        if (dictation != null) return false
         val items = response.inlineSuggestions
         if (shown) keyboard.autofill.display(items) else pendingAutofill = items
         return items.isNotEmpty()
@@ -133,7 +148,13 @@ class TaplineService : InputMethodService() {
         super.onFinishInput()
     }
 
+    override fun onWindowHidden() {
+        cancelDictation()
+        super.onWindowHidden()
+    }
+
     private fun clear() {
+        cancelDictation()
         shown = false
         contextJob?.cancel()
         forecast = null
@@ -154,6 +175,7 @@ class TaplineService : InputMethodService() {
     }
 
     override fun onDestroy() {
+        cancelDictation()
         scope.cancel()
         CoroutineScope(worker).launch { model?.close() }
         super.onDestroy()
@@ -172,6 +194,7 @@ class TaplineService : InputMethodService() {
         if (!shown || !mode.words) return
         val current = cursor()
         if (current != active) {
+            cancelDictation()
             undo = null
             pendingSpace = false
             refresh(current)
@@ -179,6 +202,7 @@ class TaplineService : InputMethodService() {
     }
 
     private fun refresh(at: Cursor? = cursor(), swipes: List<String> = emptyList()) {
+        if (dictation != null) return
         job?.cancel()
         active = at
         contextJob?.cancel()
@@ -218,21 +242,59 @@ class TaplineService : InputMethodService() {
     }
 
     private fun edit(at: Cursor, old: String, new: String, learned: Pair<String, String>? = null,
-                     canUndo: Boolean = true, options: List<String> = emptyList(), autoSpace: Boolean = false) {
-        val ic = currentInputConnection ?: return
-        if (!at.before.endsWith(old) || at != cursor() || !replace(ic, old, new)) return
+                     canUndo: Boolean = true, options: List<String> = emptyList(), autoSpace: Boolean = false): Boolean {
+        val ic = currentInputConnection ?: return false
+        if (!at.before.endsWith(old) || at != cursor() || !replace(ic, old, new)) return false
         learned?.let { memory.learn(it.first, it.second) }
         val after = cursor()
         undo = if (canUndo && after != null && after.before.endsWith(new)) Undo(after, new, old, learned) else null
         pendingSpace = autoSpace
         refresh(after, options)
+        return true
+    }
+
+    private fun cancelDictation() {
+        dictation?.cancel()
+        dictation = null
+    }
+
+    private fun dictate() {
+        if (!shown || !mode.words) return
+        job?.cancel()
+        keyboard.autofill.clear()
+        val at = cursor() ?: return keyboard.message("Place the cursor where you want to dictate")
+        if (!SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
+            keyboard.message("Offline dictation isn’t available on this device")
+            return
+        }
+        if (checkSelfPermission(RECORD_AUDIO) != PERMISSION_GRANTED) {
+            startActivity(Intent(this, MicrophoneActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return
+        }
+        active = at
+        val session = Dictation(OnDeviceSpeech(this),
+            status = { keyboard.message(it) },
+            commit = { text ->
+                dictation = null
+                val insert = at.insertion(text)
+                if (shown && !edit(at, "", insert, autoSpace = insert.endsWith(' '))) refresh()
+            },
+            error = { message ->
+                dictation = null
+                if (shown) keyboard.message(message)
+            }
+        )
+        dictation = session
+        session.start()
     }
 
     private fun press(key: String) {
-        if (key == SWITCH_KEYBOARD) {
-            getSystemService(InputMethodManager::class.java).showInputMethodPicker()
-            return
+        dictation?.let { session ->
+            if (key == SPACE || key == DICTATE || key == RETURN) return session.stop()
+            cancelDictation()
+            if (key == BACK) return refresh(swipes = alternatives)
         }
+        if (key == DICTATE) return dictate()
         val ic = currentInputConnection ?: return
         val at = cursor()
         val last = undo?.takeIf { it.cursor == at }
@@ -276,6 +338,7 @@ class TaplineService : InputMethodService() {
     }
 
     private fun glide(path: List<Pt>) {
+        cancelDictation()
         val at = cursor() ?: return
         val prior = at.before.trimEnd(' ').words().lastOrNull().orEmpty()
         val scores = forecast?.likelihood?.takeIf { at == active }

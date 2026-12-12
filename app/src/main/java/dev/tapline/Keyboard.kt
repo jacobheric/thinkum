@@ -21,7 +21,7 @@ import kotlin.math.roundToInt
 
 const val BACK = "⌫"
 const val RETURN = "↵"
-const val SWITCH_KEYBOARD = "Switch keyboard"
+const val DICTATE = "Dictate"
 const val SPACE = " "
 private const val SHIFT = "⇧"
 private const val FACE = "☺"
@@ -176,7 +176,7 @@ private class Board(context: Context, val press: (String) -> Unit, val glide: (L
     private val spaceLabel = context.getString(R.string.app_name).lowercase()
     private var page = ABC
     private var shift = 0
-    private var allowGlide = false
+    private var wordsEnabled = false
     private var haptic = true
     private val layout = mutableListOf<Key>()
     private val touches = linkedMapOf<Int, Touch>()
@@ -199,7 +199,7 @@ private class Board(context: Context, val press: (String) -> Unit, val glide: (L
         cancelTouches()
         shift = 0
         haptic = context.settings.getBoolean(HAPTIC, true)
-        allowGlide = mode.words
+        wordsEnabled = mode.words
         page = if (mode.numbers) DIGITS else ABC
         rebuild()
     }
@@ -250,8 +250,8 @@ private class Board(context: Context, val press: (String) -> Unit, val glide: (L
                 includeFontPadding = false
                 typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                 setOnClickListener { act(key) }
-                if (key.code == SPACE) setOnLongClickListener {
-                    press(SWITCH_KEYBOARD)
+                if (key.code == SPACE && wordsEnabled) setOnLongClickListener {
+                    press(DICTATE)
                     true
                 }
             })
@@ -365,13 +365,14 @@ private class Board(context: Context, val press: (String) -> Unit, val glide: (L
                     postDelayed(this, 78)
                 }
             }.also { postDelayed(it, 470) }
-        } else if (key.code == SPACE || page == ABC && (key.row == 0 || key.code == "." || key.code == ",")) {
+        } else if ((key.code == SPACE && wordsEnabled) ||
+            (page == ABC && (key.row == 0 || key.code == "." || key.code == ","))) {
             touch.hold = Runnable {
                 if (touch.swipe || touch.handled || touches[id] !== touch) return@Runnable
                 touch.handled = true
                 buzz()
                 press(when (key.code) {
-                    SPACE -> SWITCH_KEYBOARD
+                    SPACE -> DICTATE
                     "." -> "?"
                     "," -> "'"
                     else -> "1234567890"[key.start.toInt()].toString()
@@ -384,7 +385,7 @@ private class Board(context: Context, val press: (String) -> Unit, val glide: (L
 
     private fun move(id: Int, pos: Pt) {
         val touch = touches[id] ?: return
-        if (touch.handled || !allowGlide || page != ABC || touch.key.code.first() !in centers) return
+        if (touch.handled || !wordsEnabled || page != ABC || touch.key.code.first() !in centers) return
         if (pos.squared(touch.points.last()) < .007f) return
         if (touch.points.size < 600) touch.points.add(pos)
         val from = touch.points.first()

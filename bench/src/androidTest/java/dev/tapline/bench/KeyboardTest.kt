@@ -4,7 +4,6 @@ import android.accessibilityservice.AccessibilityServiceInfo
 import android.graphics.Point
 import android.graphics.Rect
 import android.os.Bundle
-import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.text.InputType
 import android.view.InputDevice
@@ -111,17 +110,6 @@ class KeyboardTest {
         inlineSuggestions()
         context()
         password()
-        trace(listOf(position("Space")), holdMillis = 650)
-        Thread.sleep(550)
-        val window = automation.executeShellCommand("dumpsys window")
-        val picker = ParcelFileDescriptor.AutoCloseInputStream(window).bufferedReader().use {
-            it.lineSequence().any { line -> "mCurrentFocus=" in line && "IME Switcher Menu" in line }
-        }
-        if (picker) {
-            assertEquals("t", value())
-            report("Holding space opens the picker without typing a space")
-            automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
-        } else error("Missing system keyboard picker")
     }
 
     private fun typing() {
@@ -192,7 +180,10 @@ class KeyboardTest {
         tap("t")
         assertFalse(layout().any { it.text?.contains("→") == true || it.text?.startsWith("✦") == true })
         assertEquals("t", value())
-        report("Password input passed")
+        trace(listOf(position("Space")), holdMillis = 650)
+        focus()
+        assertEquals("t ", value())
+        report("Holding space in a password field types a space without dictating")
     }
 
     private fun inlineSuggestions() {

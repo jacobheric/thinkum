@@ -2,6 +2,13 @@
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
     <application android:allowBackup="false" android:dataExtractionRules="@xml/backup" android:label="@string/app_name"
         android:theme="@style/AppTheme" android:icon="@drawable/logo">
         <activity android:name=".MainActivity" android:exported="true"
@@ -11,6 +18,9 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".MicrophoneActivity" android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:taskAffinity="" android:excludeFromRecents="true" />
         <service android:name=".TaplineService" android:label="@string/app_name"
             android:exported="true" android:permission="android.permission.BIND_INPUT_METHOD">
             <intent-filter>
