@@ -25,7 +25,6 @@ data class Cursor(val before: String, val after: String, val offset: Int) {
 }
 
 private data class Undo(val cursor: Cursor, val changed: String, val original: String, val learned: Pair<String, String>?)
-private data class Offer(val cursor: Cursor, val remove: String, val insert: String)
 
 class TaplineService : InputMethodService() {
     private val scope = MainScope()
@@ -44,7 +43,6 @@ class TaplineService : InputMethodService() {
     private var active: Cursor? = null
     private var prediction = Prediction(emptyList())
     private var alternatives: List<String> = emptyList()
-    private var offer: Offer? = null
     private var job: Job? = null
     private var contextJob: Job? = null
     private var forecast: ContextModel.Forecast? = null
@@ -70,7 +68,7 @@ class TaplineService : InputMethodService() {
         window?.window?.insetsController?.setSystemBarsAppearance(
             if (resources.configuration.isNightModeActive) 0 else light, light
         )
-        keyboard = Keyboard(this, ::press, ::glide, ::pick, ::proofread, ::applyOffer)
+        keyboard = Keyboard(this, ::press, ::glide, ::pick, ::proofread) { refresh(swipes = alternatives) }
         return keyboard
     }
 
@@ -116,7 +114,6 @@ class TaplineService : InputMethodService() {
         forecast = null
         job?.cancel()
         job = null
-        offer = null
         active = null
         undo = null
         literal = null
@@ -154,7 +151,6 @@ class TaplineService : InputMethodService() {
 
     private fun refresh(at: Cursor? = cursor(), swipes: List<String> = emptyList()) {
         job?.cancel()
-        offer = null
         active = at
         contextJob?.cancel()
         forecast = null
@@ -258,6 +254,7 @@ class TaplineService : InputMethodService() {
         val guesses = words?.swipe?.decode(path, prior, memory.habits, scores)?.map(keyboard::casing).orEmpty()
         val best = guesses.firstOrNull()
         if (best == null) {
+            job?.cancel()
             keyboard.message("Didn't catch that swipe. Try again.")
             return
         }
@@ -293,18 +290,17 @@ class TaplineService : InputMethodService() {
 
     private fun request(at: Cursor, fix: Boolean) {
         job?.cancel()
-        offer = null
         if (fix) keyboard.message("✦  Checking this line…")
         job = scope.launch {
             if (!fix) delay(310)
             if (cursor() != at) return@launch
             try {
                 if (!fix) contextJob?.join()
-                val prediction = forecast
+                val scores = forecast
                 val habits = Habits(memory.habits.counts.toMutableMap())
                 val suggestion = withContext(worker) {
                     val ai = getModel()
-                    if (fix) ai.fix(at.line.trimEnd(), habits) else ai.complete(at.line, habits, prediction)
+                    if (fix) ai.fix(at.line.trimEnd(), habits) else ai.complete(at.line, habits, scores)
                 }
                 ensureActive()
                 if (at != cursor()) return@launch
@@ -312,18 +308,21 @@ class TaplineService : InputMethodService() {
                     if (fix) keyboard.message("No edit suggested")
                     return@launch
                 }
-                offer = if (fix) Offer(at, at.line, suggestion + at.line.takeLastWhile(Char::isWhitespace))
-                    else Offer(at, "", "$suggestion ")
-                keyboard.message(if (fix) "Use fix   ·   $suggestion" else "✦   $suggestion", true)
+                if (fix) {
+                    val change = plain.findAll(at.line).zip(plain.findAll(suggestion)).firstOrNull { (a, b) -> a.value != b.value }
+                    val preview = change?.let { (a, b) -> "${a.value} → ${b.value}" } ?: suggestion
+                    keyboard.message("Use fix  ·  $preview") {
+                        edit(at, at.line, suggestion + at.line.takeLastWhile(Char::isWhitespace))
+                    }
+                } else {
+                    // The first swipe candidate is already in the editor. Keep both alternatives in place.
+                    val slot = if (alternatives.isNotEmpty()) 0 else prediction.picks.indexOf(suggestion).coerceAtLeast(0)
+                    keyboard.complete(slot, suggestion) { edit(at, "", "$suggestion ", autoSpace = true) }
+                }
             } catch (e: Exception) {
                 ensureActive()
                 if (fix && at == cursor()) keyboard.message("Model unavailable (" + e.javaClass.simpleName + ")")
             }
         }
-    }
-
-    private fun applyOffer() {
-        val value = offer ?: return
-        edit(value.cursor, value.remove, value.insert, autoSpace = value.remove.isEmpty())
     }
 }

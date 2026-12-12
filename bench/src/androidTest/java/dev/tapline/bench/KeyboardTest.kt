@@ -9,6 +9,7 @@ import android.os.SystemClock
 import android.text.InputType
 import android.view.InputDevice
 import android.view.MotionEvent
+import android.view.WindowInsets
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import androidx.test.core.app.ActivityScenario
@@ -46,6 +47,13 @@ class KeyboardTest {
         val box = Rect()
         find(label).getBoundsInScreen(box)
         return Point(box.centerX(), box.centerY())
+    }
+
+    private fun imeHeight(): Int {
+        var height = 0
+        bench.onActivity { height = it.field.rootWindowInsets.getInsets(WindowInsets.Type.ime()).bottom }
+        check(height > 0) { "Keyboard is hidden" }
+        return height
     }
 
     private fun focus() {
@@ -99,6 +107,7 @@ class KeyboardTest {
     @Test fun keyboard() = runOnKeyboard {
         typing()
         swipeSentence()
+        inlineSuggestions()
         context()
         password()
         tap("Switch keyboard")
@@ -176,12 +185,57 @@ class KeyboardTest {
         report("Password input passed")
     }
 
+    private fun inlineSuggestions() {
+        draft("this is a ")
+        val height = imeHeight()
+        val key = position("t")
+        val fix = position("✦ Fix")
+        trace("test".map { position(it.toString()) })
+        assertEquals("this is a test ", value())
+        val alternative = position("text")
+        val next = position("✦ call")
+        assertTrue(kotlin.math.abs(fix.y - next.y) <= 1)
+        assertEquals(height, imeHeight())
+        assertEquals(key, position("t"))
+        assertEquals(alternative, position("text"))
+        tap("text")
+        assertEquals("this is a text ", value())
+        assertEquals(height, imeHeight())
+        tap("Backspace")
+        assertEquals("this is a ", value())
+
+        draft("i'll be there in ")
+        val phrase = "✦ a few minutes"
+        find(phrase)
+        assertEquals(height, imeHeight())
+        tap(phrase)
+        assertEquals("i'll be there in a few minutes ", value())
+        tap("Backspace")
+        assertEquals("i'll be there in ", value())
+        find(phrase)
+        tap("x")
+        assertEquals("i'll be there in x", value())
+        assertFalse(layout().any { it.text == phrase })
+        assertEquals(height, imeHeight())
+        report("Inline completions, swipe alternatives and undo passed at ${height}px")
+
+        draft("can we meat at the park")
+        tap("✦ Fix")
+        find("Use fix  ·  meat → meet")
+        assertEquals(height, imeHeight())
+        tap("Cancel")
+        assertEquals("can we meat at the park", value())
+        assertEquals(fix, position("✦ Fix"))
+        assertEquals(height, imeHeight())
+        report("Fix preview and cancel kept the keyboard at ${height}px")
+    }
+
     private fun context() {
         fun waitForOutput(): String? {
             val start = SystemClock.uptimeMillis()
             do {
                 val result = layout().mapNotNull { it.text?.toString() }.firstOrNull {
-                    it.startsWith("Use fix") || it.startsWith("✦   ") || it.startsWith("No edit") || it.startsWith("Model unavailable")
+                    it.startsWith("Use fix") || it.startsWith("No edit") || it.startsWith("Model unavailable")
                 }
                 if (result != null) {
                     report("$result after " + (SystemClock.uptimeMillis() - start) + " ms")
@@ -207,11 +261,8 @@ class KeyboardTest {
         }
         draft("do you want to grab")
         tap("Space")
-        val phrase = waitForOutput()
-        assertTrue("No phrase", phrase?.startsWith("✦   ") == true)
-        tap(phrase!!)
-        report("Completed " + value())
-        assertTrue(value().length > 20)
+        tap("✦ coffee")
+        assertEquals("do you want to grab coffee ", value())
         assertEquals("Expected both fixes", 2, fixes)
         draft("i'd same we should leave around noon ")
         tap("✦ Fix")

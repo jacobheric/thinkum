@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Typeface
 import android.text.TextUtils
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
@@ -33,31 +34,44 @@ class Keyboard(
     private val glide: (List<Pt>) -> Unit,
     private val pick: (Int) -> Unit,
     private val fix: () -> Unit,
-    private val apply: () -> Unit
+    private val dismiss: () -> Unit
 ) : LinearLayout(context) {
     private val palette = Palette(context)
     private val short = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     private val navSpace = context.dp(if (short) 32 else 48)
     private val barHeight = context.dp(if (short) 38 else 45)
-    private val ai = label(16f).apply {
+    private val status = label(16f).apply {
         setTextColor(palette.accent)
-        background = context.round(palette.accentPanel, 15)
-        maxLines = 5
-        setPadding(context.dp(12), context.dp(9), context.dp(12), context.dp(9))
+        maxLines = 2
+        includeFontPadding = false
+        setAutoSizeTextTypeUniformWithConfiguration(12, 16, 1, TypedValue.COMPLEX_UNIT_SP)
+        setPadding(context.dp(6), 0, context.dp(6), 0)
         visibility = GONE
-        setOnClickListener { apply() }
     }
-    private val choices = List(3) { i ->
+    private val choices = List(3) {
         label(17f).apply {
+            includeFontPadding = false
+            setAutoSizeTextTypeUniformWithConfiguration(12, 17, 1, TypedValue.COMPLEX_UNIT_SP)
             setPadding(context.dp(5), 0, context.dp(5), 0)
-            setOnClickListener { pick(i) }
+        }
+    }
+    private val candidates = LinearLayout(context).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        choices.forEachIndexed { i, view ->
+            if (i > 0) addView(View(context).apply { setBackgroundColor(palette.rule) }, context.dp(1), context.dp(18))
+            addView(view, LayoutParams(0, barHeight, 1f))
         }
     }
     private val wand = label(15f).apply {
         setTextColor(palette.accent)
         background = context.round(palette.accentPanel, 17)
-        text = "✦ Fix"
-        setOnClickListener { fix() }
+        setOnClickListener { if (status.visibility == VISIBLE) dismiss() else fix() }
+    }
+    private val strip = LinearLayout(context).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        addView(candidates, LayoutParams(0, barHeight, 1f))
+        addView(status, LayoutParams(0, barHeight, 1f))
+        addView(wand, LayoutParams(context.dp(66), context.dp(34)).apply { marginEnd = context.dp(4) })
     }
     private val board = Board(context, press, glide)
 
@@ -65,15 +79,7 @@ class Keyboard(
         orientation = VERTICAL
         setBackgroundColor(palette.surface)
         setPadding(context.dp(3), context.dp(3), context.dp(3), context.dp(5) + navSpace)
-        addView(ai, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-        addView(LinearLayout(context).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            choices.forEachIndexed { i, view ->
-                if (i > 0) addView(View(context).apply { setBackgroundColor(palette.rule) }, context.dp(1), context.dp(18))
-                addView(view, LayoutParams(0, barHeight, 1f))
-            }
-            addView(wand, LayoutParams(context.dp(66), context.dp(34)).apply { marginEnd = context.dp(4) })
-        }, LayoutParams.MATCH_PARENT, barHeight)
+        addView(strip, LayoutParams.MATCH_PARENT, barHeight)
         addView(board, LayoutParams.MATCH_PARENT, context.dp(if (short) 160 else 256))
         clipChildren = false
         setOnApplyWindowInsetsListener { v, insets ->
@@ -100,25 +106,42 @@ class Keyboard(
             board.layoutParams = board.layoutParams.apply { height = context.dp(h) }
         }
         board.reset(mode)
-        wand.visibility = if (mode.words) VISIBLE else GONE
-        choices.forEach { it.visibility = if (mode.words) VISIBLE else GONE }
-        (wand.parent as View).visibility = wand.visibility
+        strip.visibility = if (mode.words) VISIBLE else GONE
         show(emptyList())
     }
 
     fun show(words: List<String>, corrected: Boolean = false) {
-        message(null)
+        status.visibility = GONE
+        status.text = ""
+        status.setOnClickListener(null)
+        candidates.visibility = VISIBLE
+        wand.text = "✦ Fix"
         choices.forEachIndexed { i, view ->
+            view.maxLines = 1
             view.text = words.getOrNull(i).orEmpty()
             view.isEnabled = i in words.indices
             view.setTextColor(if (i == 0 && corrected) palette.accent else palette.text)
+            view.setOnClickListener { pick(i) }
         }
     }
 
-    fun message(text: String?, clickable: Boolean = false) {
-        ai.text = text.orEmpty()
-        ai.isEnabled = clickable
-        ai.visibility = if (text == null) GONE else VISIBLE
+    fun complete(index: Int, text: String, accept: () -> Unit) {
+        val view = choices[index]
+        if (view.isPressed) return
+        view.maxLines = if (' ' in text) 2 else 1
+        view.text = "✦ $text"
+        view.isEnabled = true
+        view.setTextColor(palette.accent)
+        view.setOnClickListener { accept() }
+    }
+
+    fun message(text: String, accept: (() -> Unit)? = null) {
+        candidates.visibility = GONE
+        status.text = text
+        status.isEnabled = accept != null
+        status.setOnClickListener { accept?.invoke() }
+        status.visibility = VISIBLE
+        wand.text = "Cancel"
     }
 
     fun shift(on: Boolean) = board.autoShift(on)
