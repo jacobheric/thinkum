@@ -239,8 +239,8 @@ private class Board(context: Context, val press: (String) -> Unit, val glide: (L
         layout.add(Key(toggle, 2, 0f, 1.5f))
         layout.add(Key(BACK, 2, 8.5f, 1.5f))
         var offset = 0f
-        for ((code, size) in listOf((if (page == ABC) DIGITS else ABC) to 1.5f,
-            "," to 1f, SPACE to 4f, FACE to 1f, "." to 1f, RETURN to 1.5f)) {
+        for ((code, size) in listOf((if (page == ABC) DIGITS else ABC) to 1.25f,
+            FACE to 1f, "," to 1f, "." to 1f, SPACE to 4.25f, RETURN to 1.5f)) {
             layout.add(Key(code, 3, offset, size))
             offset += size
         }

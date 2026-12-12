@@ -126,9 +126,12 @@ class KeyboardTest {
 
     private fun typing() {
         val space = position("Space")
-        val formerGlobe = (position("e").x + position("r").x) / 2
-        trace(listOf(Point(formerGlobe, space.y)))
-        assertEquals(" ", value())
+        val oldSpace = position("t").x
+        val oldEmoji = (position("u").x + position("i").x) / 2
+        val oldPeriod = (position("i").x + position("o").x) / 2
+        for (x in listOf(oldSpace, oldEmoji, oldPeriod)) trace(listOf(Point(x, space.y)))
+        assertEquals("   ", value())
+        report("Taps at the old space, emoji and period positions all type spaces")
         draft("")
         for (key in listOf("t", "e", "h", "Space")) tap(key)
         assertEquals("the ", value())

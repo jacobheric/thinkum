@@ -71,17 +71,22 @@ class ModelTest {
             val space = key("Space")
             val board = space.parent as View
             val unit = board.width / 10f
-            assertTrue(space.left / unit in 2.5f..2.6f)
-            assertTrue(space.right / unit in 6.4f..6.5f)
-            assertTrue(key(",").right < space.left && space.right < key("Emoji").left)
-            val now = SystemClock.uptimeMillis()
-            for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
-                val touch = MotionEvent.obtain(now, now, action, unit * 3f, space.y + space.height / 2, 0)
-                assertTrue(board.dispatchTouchEvent(touch))
-                touch.recycle()
+            val row = listOf(key("Emoji"), key(","), key("."), space, key("Enter"))
+            assertTrue(row.zipWithNext().all { (left, right) -> left.right < right.left })
+            assertTrue(space.left / unit in 4.25f..4.35f)
+            assertTrue(space.right / unit in 8.4f..8.5f)
+            assertTrue(key("Enter").left / unit in 8.5f..8.6f)
+            val oldCenters = listOf(4.5f, 7f, 8f)
+            for (x in oldCenters) {
+                val now = SystemClock.uptimeMillis()
+                for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+                    val touch = MotionEvent.obtain(now, now, action, unit * x, space.y + space.height / 2, 0)
+                    assertTrue(board.dispatchTouchEvent(touch))
+                    touch.recycle()
+                }
             }
             assertTrue(space.performLongClick())
-            assertEquals(listOf(SPACE, SWITCH_KEYBOARD), pressed)
+            assertEquals(listOf(SPACE, SPACE, SPACE, SWITCH_KEYBOARD), pressed)
             pressed.clear()
             key(page).performClick()
         }
