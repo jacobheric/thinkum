@@ -27,6 +27,8 @@ In **Practice**, type `a penny saved` and a space. Tap ✦ to finish the saying.
 
 Type `can we meat at the park` and pause. Tap **meat → meet** to change the word, or keep typing to ignore it.
 
+Thinkum shows suggestions from your Android autofill provider, including Bitwarden, in the same row. [Chrome has its own autofill setting](https://support.google.com/chrome/answer/142893?co=GENIE.Platform%3DAndroid&hl=en).
+
 ## Privacy
 
 **Learn my style** is on by default. After you use a phrase twice, Thinkum can suggest the rest when you type the first few words. Unsent drafts count, and suggestions can carry across apps. Practice and private fields are excluded.

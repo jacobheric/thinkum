@@ -38,7 +38,7 @@ class Keyboard(
     private val palette = Palette(context)
     private val short = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     private val navSpace = context.dp(if (short) 32 else 48)
-    private val barHeight = context.dp(if (short) 38 else 45)
+    private val barHeight = context.suggestionHeight
     private val status = label(16f).apply {
         setTextColor(palette.accent)
         maxLines = 2
@@ -74,6 +74,14 @@ class Keyboard(
         addView(status, LayoutParams(0, barHeight, 1f))
         addView(cancel, LayoutParams(context.dp(66), context.dp(34)).apply { marginEnd = context.dp(4) })
     }
+    private var showWords = false
+    val autofill = AutofillRow(context) { visible ->
+        strip.visibility = when {
+            visible -> GONE
+            showWords -> VISIBLE
+            else -> INVISIBLE
+        }
+    }
     private val board = Board(context, press, glide)
 
     init {
@@ -81,6 +89,7 @@ class Keyboard(
         setBackgroundColor(palette.surface)
         setPadding(context.dp(3), context.dp(3), context.dp(3), context.dp(5) + navSpace)
         addView(strip, LayoutParams.MATCH_PARENT, barHeight)
+        addView(autofill, LayoutParams.MATCH_PARENT, barHeight)
         addView(board, LayoutParams.MATCH_PARENT, context.dp(if (short) 160 else 256))
         clipChildren = false
         setOnApplyWindowInsetsListener { v, insets ->
@@ -107,7 +116,8 @@ class Keyboard(
             board.layoutParams = board.layoutParams.apply { height = context.dp(h) }
         }
         board.reset(mode)
-        strip.visibility = if (mode.words) VISIBLE else GONE
+        showWords = mode.words
+        autofill.clear()
         show(emptyList())
     }
 

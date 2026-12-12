@@ -10,8 +10,8 @@ android {
         applicationId = "dev.tapline"
         minSdk = 31
         targetSdk = 36
-        versionCode = 6
-        versionName = "0.6"
+        versionCode = 7
+        versionName = "0.7"
         ndk.abiFilters += "arm64-v8a"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -38,6 +38,7 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach 
 }
 
 dependencies {
+    implementation("androidx.autofill:autofill:1.3.0")
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.23.2")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("org.msgpack:msgpack-core:0.9.9")

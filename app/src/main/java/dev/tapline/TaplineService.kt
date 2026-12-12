@@ -1,10 +1,14 @@
 package dev.tapline
 
 import android.inputmethodservice.InputMethodService
+import android.os.Bundle
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowInsetsController
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InlineSuggestion
+import android.view.inputmethod.InlineSuggestionsRequest
+import android.view.inputmethod.InlineSuggestionsResponse
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import kotlinx.coroutines.*
@@ -44,6 +48,7 @@ class TaplineService : InputMethodService() {
         return loadModel(assets).also { model = it }
     }
     private lateinit var keyboard: Keyboard
+    private var pendingAutofill = emptyList<InlineSuggestion>()
     private lateinit var memory: Memory
     private var words: Words? = null
     private var mode = Mode(false, true, false)
@@ -81,6 +86,15 @@ class TaplineService : InputMethodService() {
         return keyboard
     }
 
+    override fun onCreateInlineSuggestionsRequest(uiExtras: Bundle): InlineSuggestionsRequest? =
+        autofillRequest(uiExtras)
+
+    override fun onInlineSuggestionsResponse(response: InlineSuggestionsResponse): Boolean {
+        val items = response.inlineSuggestions
+        if (shown) keyboard.autofill.display(items) else pendingAutofill = items
+        return items.isNotEmpty()
+    }
+
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
         clear()
@@ -89,6 +103,7 @@ class TaplineService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        val initial = pendingAutofill
         clear()
         mode = Mode.from(info.inputType, info.imeOptions)
         memory.start(!mode.private && info.packageName != packageName && info.packageName != "$packageName.bench")
@@ -104,6 +119,7 @@ class TaplineService : InputMethodService() {
             }
         }
         shown = true
+        if (initial.isNotEmpty()) keyboard.autofill.display(initial)
         refresh()
     }
 
@@ -130,7 +146,11 @@ class TaplineService : InputMethodService() {
         alternatives = emptyList()
         prediction = Prediction(emptyList())
         memory.start(false)
-        if (::keyboard.isInitialized) keyboard.show(emptyList())
+        pendingAutofill = emptyList()
+        if (::keyboard.isInitialized) {
+            keyboard.autofill.clear()
+            keyboard.show(emptyList())
+        }
     }
 
     override fun onDestroy() {
