@@ -53,6 +53,22 @@ class EngineTest {
         assertTrue(Cursor("hi there", "", 0).allowAI)
     }
 
+    @Test fun inlineEdits() {
+        val text = Mode(true, false, false)
+        val at = Cursor("can we meat at the park", "", 0)
+        assertTrue(at.canSuggest(text) && at.canProofread)
+        assertFalse(at.canComplete)
+        assertTrue(at.copy(before = at.before + " ").canComplete)
+        assertFalse(at.copy(before = "can we ").canProofread)
+        assertFalse(at.canSuggest(text.copy(private = true)))
+        assertFalse(at.canSuggest(text.copy(words = false)))
+        assertFalse(at.copy(after = "x").canSuggest(text))
+        assertFalse(at.copy(before = "meet at example.com/path").canSuggest(text))
+        val edit = Correction(9, "meat", "meet")
+        assertEquals("meat → meet", edit.label)
+        assertEquals("meat and meet at home!  ", edit.applyTo("meat and meat at home!  "))
+    }
+
     @Test fun swipeWithNoise() {
         for (word in listOf("hello", "thanks", "tomorrow", "where", "coffee", "text", "home", "love", "good", "you")) {
             val points = word.mapIndexed { i, c -> centers.getValue(c).let { Pt(it.x + .15f, it.y + if (i % 2 == 0) .1f else -.1f) } }

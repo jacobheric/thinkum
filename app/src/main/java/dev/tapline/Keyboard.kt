@@ -33,7 +33,6 @@ class Keyboard(
     private val press: (String) -> Unit,
     private val glide: (List<Pt>) -> Unit,
     private val pick: (Int) -> Unit,
-    private val fix: () -> Unit,
     private val dismiss: () -> Unit
 ) : LinearLayout(context) {
     private val palette = Palette(context)
@@ -62,16 +61,18 @@ class Keyboard(
             addView(view, LayoutParams(0, barHeight, 1f))
         }
     }
-    private val wand = label(15f).apply {
+    private val cancel = label(15f).apply {
         setTextColor(palette.accent)
         background = context.round(palette.accentPanel, 17)
-        setOnClickListener { if (status.visibility == VISIBLE) dismiss() else fix() }
+        text = "Cancel"
+        visibility = GONE
+        setOnClickListener { dismiss() }
     }
     private val strip = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
         addView(candidates, LayoutParams(0, barHeight, 1f))
         addView(status, LayoutParams(0, barHeight, 1f))
-        addView(wand, LayoutParams(context.dp(66), context.dp(34)).apply { marginEnd = context.dp(4) })
+        addView(cancel, LayoutParams(context.dp(66), context.dp(34)).apply { marginEnd = context.dp(4) })
     }
     private val board = Board(context, press, glide)
 
@@ -115,7 +116,7 @@ class Keyboard(
         status.text = ""
         status.setOnClickListener(null)
         candidates.visibility = VISIBLE
-        wand.text = "✦ Fix"
+        cancel.visibility = GONE
         choices.forEachIndexed { i, view ->
             view.maxLines = 1
             view.text = words.getOrNull(i).orEmpty()
@@ -125,17 +126,17 @@ class Keyboard(
         }
     }
 
-    fun complete(index: Int, text: String, accept: () -> Unit) {
+    fun offer(index: Int, text: String, accept: () -> Unit) {
         val view = choices[index]
-        if (view.isPressed) return
-        view.maxLines = if (' ' in text) 2 else 1
-        view.text = "✦ $text"
+        if (candidates.visibility != VISIBLE || view.isPressed) return
+        view.maxLines = 2
+        view.text = text
         view.isEnabled = true
         view.setTextColor(palette.accent)
         view.setOnClickListener {
             val layout = view.layout
             if (layout != null && (0 until layout.lineCount).any { layout.getEllipsisCount(it) > 0 }) {
-                message("✦ $text", accept)
+                message(text, accept)
             } else accept()
         }
     }
@@ -146,7 +147,7 @@ class Keyboard(
         status.isEnabled = accept != null
         status.setOnClickListener { accept?.invoke() }
         status.visibility = VISIBLE
-        wand.text = "Cancel"
+        cancel.visibility = VISIBLE
     }
 
     fun shift(on: Boolean) = board.autoShift(on)

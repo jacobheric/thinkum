@@ -21,6 +21,10 @@ data class Cursor(val before: String, val after: String, val offset: Int) {
     val line = before.substringAfterLast('\n')
     val allowContext = after.isEmpty() && line.length in 1..200 && !sensitive.containsMatchIn(line)
     val allowAI = allowContext && line.length >= 4
+    val canComplete get() = before.endsWith(' ') && line.trim().contains(' ')
+    val canProofread get() = plain.findAll(line).take(3).count() == 3
+
+    fun canSuggest(mode: Mode) = mode.words && !mode.private && allowAI
 
     fun learning(text: String, append: Boolean = false): Pair<String, String>? {
         if (after.isNotEmpty() || sensitive.containsMatchIn(line)) return null
@@ -73,7 +77,7 @@ class TaplineService : InputMethodService() {
         window?.window?.insetsController?.setSystemBarsAppearance(
             if (resources.configuration.isNightModeActive) 0 else light, light
         )
-        keyboard = Keyboard(this, ::press, ::glide, ::pick, ::proofread) { refresh(swipes = alternatives) }
+        keyboard = Keyboard(this, ::press, ::glide, ::pick) { refresh(swipes = alternatives) }
         return keyboard
     }
 
@@ -178,8 +182,7 @@ class TaplineService : InputMethodService() {
                 }
             }
         }
-        if (!mode.private && at.allowAI && at.before.endsWith(' ') && at.line.trim().contains(' ') &&
-            settings.getBoolean(PHRASES, true)) request(at, false)
+        if (at.canSuggest(mode) && settings.getBoolean(PHRASES, true)) suggest(at)
     }
 
     private fun replace(ic: InputConnection, old: String, new: String): Boolean {
@@ -286,64 +289,45 @@ class TaplineService : InputMethodService() {
         edit(at, at.word, "$chosen ", at.learning(chosen), autoSpace = true)
     }
 
-    private fun proofread() {
-        val at = cursor()
-        if (at == null || !at.allowAI) {
-            keyboard.message("Put the cursor at the end of a short line without links or long numbers.")
-            return
-        }
-        request(at, true)
+    private suspend fun completion(at: Cursor): String? {
+        delay(110)
+        if (cursor() != at) return null
+        memory.habits.completion(at.line)?.let { return it }
+        delay(200)
+        contextJob?.join()
+        val scores = forecast
+        val habits = Habits(memory.habits.counts.toMutableMap())
+        return withContext(worker) { getModel().complete(at.line, habits, scores) }
     }
 
-    private fun suggest(at: Cursor, suggestion: String) {
-        // The first swipe candidate is already in the editor. Keep both alternatives in place.
-        val slot = if (alternatives.isNotEmpty()) 0 else prediction.picks.indexOf(suggestion).coerceAtLeast(0)
-        keyboard.complete(slot, suggestion) {
-            edit(at, "", "$suggestion ", at.learning(suggestion, append = true), autoSpace = true)
-        }
-    }
-
-    private fun request(at: Cursor, fix: Boolean) {
-        job?.cancel()
-        if (fix) keyboard.message("✦  Checking this line…")
+    private fun suggest(at: Cursor) {
         job = scope.launch {
-            if (!fix) {
-                delay(110)
-                if (cursor() != at) return@launch
-                val ending = memory.habits.completion(at.line)
-                if (ending != null) {
-                    suggest(at, ending)
-                    return@launch
-                }
-                delay(200)
-            }
-            if (cursor() != at) return@launch
             try {
-                if (!fix) contextJob?.join()
-                val scores = forecast
-                val habits = Habits(memory.habits.counts.toMutableMap())
-                val suggestion = withContext(worker) {
-                    val ai = getModel()
-                    if (fix) ai.fix(at.line.trimEnd(), habits) else ai.complete(at.line, habits, scores)
-                }
-                ensureActive()
-                if (at != cursor()) return@launch
-                if (suggestion == null) {
-                    if (fix) keyboard.message("No edit suggested")
-                    return@launch
-                }
-                if (fix) {
-                    val change = plain.findAll(at.line).zip(plain.findAll(suggestion)).firstOrNull { (a, b) -> a.value != b.value }
-                    val preview = change?.let { (a, b) -> "${a.value} → ${b.value}" } ?: suggestion
-                    keyboard.message("Use fix  ·  $preview") {
-                        edit(at, at.line, suggestion + at.line.takeLastWhile(Char::isWhitespace))
+                val phrase = if (at.canComplete) completion(at) else null
+                val swiped = alternatives.isNotEmpty()
+                val slot = if (swiped || phrase == null) 0 else prediction.picks.indexOf(phrase).coerceAtLeast(0)
+                if (phrase != null && cursor() == at) {
+                    keyboard.offer(slot, "✦ $phrase") {
+                        edit(at, "", "$phrase ", at.learning(phrase, append = true), autoSpace = true)
                     }
-                } else {
-                    suggest(at, suggestion)
+                }
+
+                if (at == literal || !at.canProofread) return@launch
+                delay(650)
+                if (cursor() != at) return@launch
+                val habits = Habits(memory.habits.counts.toMutableMap())
+                val correction = withContext(worker) {
+                    getModel().proofread(at.line.trimEnd(), habits)
+                } ?: return@launch
+                if (cursor() != at) return@launch
+                // After a swipe, the first slot echoes the committed word. Leave both alternatives in place.
+                val index = if (swiped) 0 else if (slot == 2) 1 else 2
+                keyboard.offer(index, correction.label) {
+                    val start = correction.start
+                    edit(at, at.line.substring(start), correction.applyTo(at.line).substring(start), autoSpace = pendingSpace)
                 }
             } catch (e: Exception) {
                 ensureActive()
-                if (fix && at == cursor()) keyboard.message("Model unavailable (" + e.javaClass.simpleName + ")")
             }
         }
     }

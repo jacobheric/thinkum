@@ -38,6 +38,11 @@ fun loadModel(assets: AssetManager): ContextModel {
     return ContextModel(vocab, bytes)
 }
 
+data class Correction(val start: Int, val original: String, val replacement: String) {
+    val label get() = "$original → $replacement"
+    fun applyTo(line: String) = line.replaceRange(start, start + original.length, replacement)
+}
+
 class ContextModel(private val vocab: List<String>, model: ByteBuffer) : AutoCloseable {
     private val env = OrtEnvironment.getEnvironment()
     private val ids = vocab.withIndex().associate { it.value to it.index }
@@ -72,13 +77,13 @@ class ContextModel(private val vocab: List<String>, model: ByteBuffer) : AutoClo
         return logits
     }
 
-    suspend fun fix(text: String, habits: Habits): String? {
+    suspend fun proofread(text: String, habits: Habits): Correction? {
         val spans = terms.findAll(text).toList()
         val tokens = spans.map { it.value.lowercase().replace('’', '\'') }
         if (tokens.size < 3) return null
         var best = 0f
-        var suggestion: String? = null
-        for (i in tokens.indices.reversed().take(24)) {
+        var suggestion: Correction? = null
+        for (i in tokens.indices.reversed().take(12)) {
             val word = tokens[i]
             if (!letters.matches(word) || word in shorthand || (word !in ids && (word.length < 4 || spans[i].value.first().isUpperCase())) ||
                 (habits.counts[word] ?: 0) > 1 ||
@@ -101,7 +106,8 @@ class ContextModel(private val vocab: List<String>, model: ByteBuffer) : AutoClo
                 val score = gain - 2f * edits
                 if (score > best) {
                     best = score
-                    suggestion = text.replaceRange(spans[i].range, candidate.matchCase(spans[i].value))
+                    val span = spans[i]
+                    suggestion = Correction(span.range.first, span.value, candidate.matchCase(span.value))
                 }
             }
         }

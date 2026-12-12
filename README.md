@@ -25,7 +25,7 @@ Open Thinkum and tap **Enable Thinkum**, then **Choose keyboard**. Tap the globe
 
 In **Practice**, type `a penny saved` and a space. Tap ✦ to finish the saying. Backspace undoes it.
 
-To check a line, type `can we meat at the park` and tap **Fix**. Tap the suggestion to change *meat* to *meet*.
+Type `can we meat at the park` and pause. Tap **meat → meet** to change the word, or keep typing to ignore it.
 
 ## Privacy
 

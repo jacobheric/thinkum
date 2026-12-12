@@ -55,7 +55,7 @@ class ModelTest {
 
     @Test fun fullPhrasePreview() = inst.runOnMainSync {
         val context = inst.targetContext
-        val keyboard = Keyboard(context, {}, {}, {}, {}, {})
+        val keyboard = Keyboard(context, {}, {}, {}, {})
         val width = context.resources.displayMetrics.widthPixels
         fun layout() {
             keyboard.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
@@ -70,13 +70,35 @@ class ModelTest {
         keyboard.reset(Mode(true, false, false))
         layout()
         val height = keyboard.height
+        keyboard.show(listOf("test", "text", "treat"))
+        layout()
+        for (word in listOf("test", "text", "treat")) {
+            assertTrue(label(word).width > width * 0.31)
+        }
+        val edit = "meat → meet"
+        var changes = 0
+        keyboard.offer(0, "✦ tomorrow") {}
+        keyboard.offer(2, edit) { changes++ }
+        layout()
+        assertEquals(height, keyboard.height)
+        assertEquals(0, changes)
+        label("✦ tomorrow")
+        label("text")
+        label(edit).performClick()
+        assertEquals(1, changes)
+        keyboard.show(listOf("test", "text", "treat"))
+        label("text").isPressed = true
+        keyboard.offer(1, edit) { changes++ }
+        label("text").isPressed = false
+        label("text").performClick()
+        assertEquals(1, changes)
         val habits = Habits()
         repeat(2) { habits.learn("purple moon ", "rises over the bay") }
         for (prefix in listOf("a penny", "take me", "this is a test", "purple moon")) {
             val text = habits.completion(prefix)!!
             var accepted = false
             keyboard.show(listOf("test", "text", "treat"))
-            keyboard.complete(0, text) { accepted = true }
+            keyboard.offer(0, "✦ $text") { accepted = true }
             layout()
             assertEquals(height, keyboard.height)
             val first = label("✦ $text")
@@ -121,12 +143,18 @@ class ModelTest {
                 "i'll be hone soon" to "i'll be home soon",
                 "i'm on my way" to null,
                 "have a good night" to null,
-                "see you in the morning" to null
+                "see you in the morning" to null,
+                "this is a test" to null,
+                "i'll be there in a few minutes" to null,
+                "take me out to the ballgame" to null,
+                "a penny saved is a penny earned" to null,
+                "do you want to grab coffee" to null,
+                "we can eat meat at the park" to null
             )
             var passed = 0
             for ((text, expected) in cases) {
                 val before = SystemClock.elapsedRealtime()
-                val result = ai.fix(text, habits)
+                val result = ai.proofread(text, habits)?.applyTo(text)
                 report("$text -> $result in " + (SystemClock.elapsedRealtime() - before) + " ms")
                 if (result == expected) passed++
             }

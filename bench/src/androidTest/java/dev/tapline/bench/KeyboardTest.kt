@@ -180,7 +180,7 @@ class KeyboardTest {
         }
         Thread.sleep(350)
         tap("t")
-        assertFalse(layout().any { it.text?.contains("Fix") == true })
+        assertFalse(layout().any { it.text?.contains("→") == true || it.text?.startsWith("✦") == true })
         assertEquals("t", value())
         report("Password input passed")
     }
@@ -189,12 +189,12 @@ class KeyboardTest {
         draft("this is a ")
         val height = imeHeight()
         val key = position("t")
-        val fix = position("✦ Fix")
+        assertFalse(layout().any { it.text?.toString() == "✦ Fix" })
         trace("test".map { position(it.toString()) })
         assertEquals("this is a test ", value())
         val alternative = position("text")
         val next = position("✦ of the emergency broadcast system")
-        assertTrue(kotlin.math.abs(fix.y - next.y) <= 1)
+        assertTrue(kotlin.math.abs(alternative.y - next.y) <= 1)
         assertEquals(height, imeHeight())
         assertEquals(key, position("t"))
         assertEquals(alternative, position("text"))
@@ -233,63 +233,40 @@ class KeyboardTest {
         assertFalse(layout().any { it.text == phrase })
         assertEquals(height, imeHeight())
         report("Inline completions, swipe alternatives and undo passed at ${height}px")
-
-        draft("can we meat at the park")
-        tap("✦ Fix")
-        find("Use fix  ·  meat → meet")
-        assertEquals(height, imeHeight())
-        tap("Cancel")
-        assertEquals("can we meat at the park", value())
-        assertEquals(fix, position("✦ Fix"))
-        assertEquals(height, imeHeight())
-        report("Fix preview and cancel kept the keyboard at ${height}px")
     }
 
     private fun context() {
-        fun waitForOutput(): String? {
-            val start = SystemClock.uptimeMillis()
-            do {
-                val result = layout().mapNotNull { it.text?.toString() }.firstOrNull {
-                    it.startsWith("Use fix") || it.startsWith("No edit") || it.startsWith("Model unavailable")
-                }
-                if (result != null) {
-                    report("$result after " + (SystemClock.uptimeMillis() - start) + " ms")
-                    return result
-                }
-                Thread.sleep(110)
-            } while (SystemClock.uptimeMillis() - start < 13500)
-            return null
-        }
-        var fixes = 0
-        for (line in listOf("i'd same we should leave around noon", "it would be really cool it the weather cleared up tonight")) {
+        val height = imeHeight()
+        for ((line, change, expected) in listOf(
+            Triple("can we meat at the park", "meat → meet", "can we meet at the park"),
+            Triple("i'd same we should leave around noon ", "same → say", "i'd say we should leave around noon "),
+            Triple("it would be really cool it the weather cleared up tonight", "it → if",
+                "it would be really cool if the weather cleared up tonight")
+        )) {
             draft(line)
-            tap("✦ Fix")
-            val result = waitForOutput()
+            assertFalse(layout().any { it.text == change })
+            find(change, 5000)
+            assertEquals(height, imeHeight())
             assertEquals(line, value())
-            if (result?.startsWith("Use fix") == true) {
-                tap(result)
-                assertNotEquals(line, value())
-                tap("Backspace")
-                assertEquals(line, value())
-                fixes++
-            }
+            tap(change)
+            assertEquals(expected, value())
+            tap("Backspace")
+            assertEquals(line, value())
+            Thread.sleep(1600)
+            assertFalse(layout().any { it.text == change })
         }
+        report("Pause, tap to correct, undo and trailing spaces passed")
         draft("do you want to grab")
         tap("Space")
         tap("✦ coffee")
         assertEquals("do you want to grab coffee ", value())
-        assertEquals("Expected both fixes", 2, fixes)
-        draft("i'd same we should leave around noon ")
-        tap("✦ Fix")
-        val fixed = waitForOutput() ?: error("Expected a fix")
-        tap(fixed)
-        assertEquals("i'd say we should leave around noon ", value())
+
         draft("can we meat at the park")
-        tap("✦ Fix")
+        Thread.sleep(575)
         draft("new draft")
-        Thread.sleep(750)
+        Thread.sleep(1250)
         assertEquals("new draft", value())
-        assertFalse(layout().any { it.text?.startsWith("Use fix") == true })
-        report("Trailing space and stale result checks passed")
+        assertFalse(layout().any { it.text?.contains("→") == true })
+        report("Stale edits stayed hidden")
     }
 }
