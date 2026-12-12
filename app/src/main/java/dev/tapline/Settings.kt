@@ -49,23 +49,19 @@ class Memory(private val context: Context) {
 
     fun start(allowed: Boolean) {
         habits.counts.clear()
+        habits.sequences.clear()
         active = allowed && context.settings.getBoolean(LEARN, true)
-        if (active) disk.all.forEach { (k, v) -> if (v is Int) habits.counts[k] = v }
+        if (active) disk.all.forEach { (k, v) -> if (v is Int) habits.table(k)[k] = v }
     }
 
     fun learn(previous: String, word: String, amount: Int = 1) {
         if (!active || !context.settings.getBoolean(LEARN, true)) return
-        val size = habits.counts.size
-        habits.learn(previous, word, amount)
+        val keys = habits.learn(previous, word, amount)
+        if (keys.isEmpty()) return
         val change = disk.edit()
-        if (size - habits.counts.size > 2) {
-            change.clear()
-            habits.counts.forEach { (key, value) -> change.putInt(key, value) }
-        } else {
-            for (key in listOf(word, "$previous $word")) {
-                val value = habits.counts[key]
-                if (value != null) change.putInt(key, value) else change.remove(key)
-            }
+        for (key in keys) {
+            val value = habits.table(key)[key]
+            if (value != null) change.putInt(key, value) else change.remove(key)
         }
         change.apply()
     }

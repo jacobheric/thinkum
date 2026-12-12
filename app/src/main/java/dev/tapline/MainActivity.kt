@@ -116,7 +116,7 @@ class MainActivity : Activity() {
             })
         }, 14)
         body.add(practice, 3, dp(118))
-        body.add(text("Swipe a word, then tap an alternative if needed. Backspace undoes the last swipe or correction. Tap Fix to check this line.", 14f, palette.secondary), 10)
+        body.add(text("Try “a penny saved” followed by a space. Tap ✦ to finish the phrase. Fix checks the current line for a word that looks out of place.", 14f, palette.secondary), 10)
         body.add(text("English model built in  ·  Works offline", 14f, palette.accent, true), 12)
         body.add(text("Typing", 21f, palette.text, true), 24)
         body.toggle(AUTO, "Correct typos on space")
@@ -128,10 +128,10 @@ class MainActivity : Activity() {
         body.toggle(LEARN, "Learn my style")
         body.add(text(getString(R.string.learning_description, appName), 14f, palette.secondary), 4)
         body.add(button("Forget learned words") {
-            AlertDialog.Builder(this).setTitle("Forget learned words and pairs?")
+            AlertDialog.Builder(this).setTitle("Forget learned words and phrases?")
                 .setNegativeButton("Cancel", null).setPositiveButton("Forget") { _, _ ->
                     vocabulary.edit().clear().apply()
-                    Toast.makeText(this, "Learned words cleared", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "Learned words and phrases cleared", Toast.LENGTH_SHORT).show()
                 }.show()
         }, 15)
         body.add(text("English (US)    ·    $appName ${BuildConfig.VERSION_NAME}", 13f, palette.secondary), 22)

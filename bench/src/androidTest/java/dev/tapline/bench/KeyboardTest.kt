@@ -193,7 +193,7 @@ class KeyboardTest {
         trace("test".map { position(it.toString()) })
         assertEquals("this is a test ", value())
         val alternative = position("text")
-        val next = position("✦ call")
+        val next = position("✦ of the emergency broadcast system")
         assertTrue(kotlin.math.abs(fix.y - next.y) <= 1)
         assertEquals(height, imeHeight())
         assertEquals(key, position("t"))
@@ -203,6 +203,21 @@ class KeyboardTest {
         assertEquals(height, imeHeight())
         tap("Backspace")
         assertEquals("this is a ", value())
+
+        for ((start, ending) in listOf(
+            "a penny" to "saved is a penny earned",
+            "take me" to "out to the ballgame",
+            "thanks for the" to "heads up"
+        )) {
+            draft(start)
+            tap("Space")
+            tap("✦ $ending")
+            assertEquals("$start $ending ", value())
+            assertEquals(height, imeHeight())
+            tap("Backspace")
+            assertEquals("$start ", value())
+            report("Completed and undid $start $ending")
+        }
 
         draft("i'll be there in ")
         val phrase = "✦ a few minutes"

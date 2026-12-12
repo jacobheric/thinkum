@@ -4,6 +4,8 @@ import android.content.ContextWrapper
 import android.os.Bundle
 import java.util.UUID
 import android.os.SystemClock
+import android.view.View
+import android.widget.TextView
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
@@ -24,23 +26,72 @@ class ModelTest {
             memory.start(true)
             assertTrue(memory.active)
             repeat(3) { memory.learn("see", "zorbit") }
+            repeat(2) { memory.learn("seven green ", "birds by the window") }
             val fresh = Memory(test)
             fresh.start(true)
             assertEquals(listOf("zorbit"), fresh.habits.favorites("see"))
+            assertEquals("by the window", fresh.habits.completion("seven green birds "))
             fresh.start(false)
             assertTrue(fresh.habits.counts.isEmpty())
+            assertNull(fresh.habits.completion("seven green birds "))
             fresh.learn("see", "hidden")
+            fresh.learn("seven green ", "hidden birds")
             assertFalse(test.vocabulary.contains("hidden"))
+            assertFalse(test.vocabulary.contains("green hidden"))
             test.settings.edit().putBoolean(LEARN, false).commit()
             fresh.start(true)
             assertTrue(fresh.habits.counts.isEmpty())
+            assertNull(fresh.habits.completion("seven green birds "))
             test.vocabulary.edit().clear().commit()
             test.settings.edit().putBoolean(LEARN, true).commit()
             fresh.start(true)
             assertTrue(fresh.habits.counts.isEmpty())
+            assertNull(fresh.habits.completion("seven green birds "))
         } finally {
             test.deleteSharedPreferences(prefix + "settings")
             test.deleteSharedPreferences(prefix + "vocabulary")
+        }
+    }
+
+    @Test fun fullPhrasePreview() = inst.runOnMainSync {
+        val context = inst.targetContext
+        val keyboard = Keyboard(context, {}, {}, {}, {}, {})
+        val width = context.resources.displayMetrics.widthPixels
+        fun layout() {
+            keyboard.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+            keyboard.layout(0, 0, width, keyboard.measuredHeight)
+        }
+        fun label(text: String): TextView {
+            val views = arrayListOf<View>()
+            keyboard.findViewsWithText(views, text, View.FIND_VIEWS_WITH_TEXT)
+            return views.single { (it as? TextView)?.text == text } as TextView
+        }
+        keyboard.reset(Mode(true, false, false))
+        layout()
+        val height = keyboard.height
+        val habits = Habits()
+        repeat(2) { habits.learn("purple moon ", "rises over the bay") }
+        for (prefix in listOf("a penny", "take me", "this is a test", "purple moon")) {
+            val text = habits.completion(prefix)!!
+            var accepted = false
+            keyboard.show(listOf("test", "text", "treat"))
+            keyboard.complete(0, text) { accepted = true }
+            layout()
+            assertEquals(height, keyboard.height)
+            val first = label("✦ $text")
+            val clipped = (0 until first.lineCount).any { first.layout.getEllipsisCount(it) > 0 }
+            first.performClick()
+            assertEquals(!clipped, accepted)
+            if (clipped) {
+                layout()
+                assertEquals(height, keyboard.height)
+                val preview = label("✦ $text")
+                assertTrue((0 until preview.lineCount).all { preview.layout.getEllipsisCount(it) == 0 })
+                preview.performClick()
+            }
+            assertTrue(accepted)
+            report("$prefix at ${width}px, expanded preview = $clipped")
         }
     }
 

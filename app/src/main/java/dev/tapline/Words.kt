@@ -55,7 +55,7 @@ internal val next = buildMap<String, MutableList<String>> {
     }
 }
 
-private val token = Regex("[a-z]+(?:'[a-z]+)?")
+internal val token = Regex("[a-z]+(?:'[a-z]+)?")
 fun String.words() = lowercase().replace('’', '\'').split(' ').takeLast(3).takeLastWhile { token.matches(it) }
 
 fun String.matchCase(example: String) = when {
@@ -65,16 +65,28 @@ fun String.matchCase(example: String) = when {
 }
 
 class Habits(val counts: MutableMap<String, Int> = mutableMapOf()) {
-    fun learn(previous: String, word: String, delta: Int = 1) {
-        if (word.length !in 1..20 || !token.matches(word)) return
-        val pair = previous.takeIf { it.length in 1..20 && token.matches(it) }?.let { "$it $word" }
-        for (key in listOfNotNull(word, pair)) {
-            val count = (counts[key] ?: 0) + delta
-            if (count <= 0) counts.remove(key) else counts[key] = min(count, 200)
+    internal val sequences = mutableMapOf<String, Int>()
+
+    internal fun table(key: String) = if (key.startsWith('#')) sequences else counts
+
+    fun learn(previous: String, word: String, delta: Int = 1): Set<String> {
+        val changed = mutableSetOf<String>()
+        for (key in learningKeys(previous, word)) {
+            val map = table(key)
+            val count = (map[key] ?: 0) + delta
+            if (count <= 0) map.remove(key) else map[key] = min(count, 200)
+            changed.add(key)
         }
-        if (counts.size > 1500) {
-            counts.entries.sortedBy { it.value }.take(100).forEach { counts.remove(it.key) }
+        fun trim(map: MutableMap<String, Int>, limit: Int) {
+            if (map.size <= limit) return
+            for ((key, _) in map.entries.sortedBy { it.value }.take(limit / 10)) {
+                map.remove(key)
+                changed.add(key)
+            }
         }
+        trim(counts, 1500)
+        trim(sequences, 6000)
+        return changed
     }
 
     fun favorites(previous: String): List<String> = counts.asSequence()

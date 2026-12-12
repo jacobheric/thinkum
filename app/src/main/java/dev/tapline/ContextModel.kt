@@ -152,9 +152,7 @@ class ContextModel(private val vocab: List<String>, model: ByteBuffer) : AutoClo
         }
         val (word, weight) = candidates.maxByOrNull { it.second } ?: return null
         if (weight < row.max() - 4f) return null
-        val pair = habits.favorites(word).firstOrNull()
-        if (word in personal && pair != null) return "$word $pair"
-        return matching.firstOrNull { it.second.first() == word }?.second?.take(4)?.joinToString(" ") ?: word
+        return matching.firstOrNull { it.second.first() == word }?.second?.joinToString(" ") ?: word
     }
 
     private fun distance(a: String, b: String): Int {

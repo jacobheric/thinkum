@@ -17,11 +17,16 @@ data class Cursor(val before: String, val after: String, val offset: Int) {
     val chunk = before.takeLastWhile { !it.isWhitespace() }
     val word = fragment.find(chunk)?.value.orEmpty()
     val previous = before.dropLast(word.length)
-    val prior = previous.trimEnd(' ').words().lastOrNull().orEmpty()
     val clean = (chunk.isEmpty() || plain.matches(chunk)) && after.firstOrNull()?.isLetterOrDigit() != true
     val line = before.substringAfterLast('\n')
     val allowContext = after.isEmpty() && line.length in 1..200 && !sensitive.containsMatchIn(line)
     val allowAI = allowContext && line.length >= 4
+
+    fun learning(text: String, append: Boolean = false): Pair<String, String>? {
+        if (after.isNotEmpty() || sensitive.containsMatchIn(line)) return null
+        if (append && word.isNotEmpty() && clean) return previous to "$word $text"
+        return (if (append) before else previous) to text
+    }
 }
 
 private data class Undo(val cursor: Cursor, val changed: String, val original: String, val learned: Pair<String, String>?)
@@ -228,12 +233,12 @@ class TaplineService : InputMethodService() {
             val result = if (at == active) prediction else words?.predict(at.previous, at.word, memory.habits)
             val fix = result?.correction?.takeIf { at != literal && correctionEnabled }
             val chosen = fix ?: at.word
-            val learned = at.prior to chosen.lowercase().replace('’', '\'')
+            val learned = at.learning(chosen)
             if (fix != null) {
                 edit(at, at.word, chosen + key, learned)
                 return
             }
-            if (ic.commitText(key, 1)) memory.learn(learned.first, learned.second)
+            if (ic.commitText(key, 1)) learned?.let { memory.learn(it.first, it.second) }
             literal = null
             refresh()
             return
@@ -259,7 +264,7 @@ class TaplineService : InputMethodService() {
             return
         }
         val prefix = if (at.before.isNotEmpty() && !at.before.last().isWhitespace() && at.before.last() !in "([\"") " " else ""
-        edit(at, "", prefix + best + " ", prior to best.lowercase(), options = guesses, autoSpace = true)
+        edit(at, "", prefix + best + " ", at.learning(best, append = true), options = guesses, autoSpace = true)
     }
 
     private fun pick(index: Int) {
@@ -267,16 +272,18 @@ class TaplineService : InputMethodService() {
         if (alternatives.isNotEmpty()) {
             val chosen = alternatives.getOrNull(index) ?: return
             val last = undo?.takeIf { it.cursor == at } ?: return
-            val prior = last.learned?.first.orEmpty()
+            val updated = last.learned?.let { (prior, words) ->
+                prior to words.replaceAfterLast(' ', chosen, chosen)
+            }
             val prefix = last.changed.takeWhile { it == ' ' }
             last.learned?.let { memory.learn(it.first, it.second, -1) }
-            edit(at, last.changed, prefix + chosen + " ", prior to chosen.lowercase(), autoSpace = true)
+            edit(at, last.changed, prefix + chosen + " ", updated, autoSpace = true)
             undo = undo?.copy(original = last.original)
             return
         }
         val word = prediction.picks.getOrNull(index) ?: return
         val chosen = if (at.word.isEmpty()) keyboard.casing(word) else word
-        edit(at, at.word, "$chosen ", at.prior to word.lowercase(), autoSpace = true)
+        edit(at, at.word, "$chosen ", at.learning(chosen), autoSpace = true)
     }
 
     private fun proofread() {
@@ -288,11 +295,28 @@ class TaplineService : InputMethodService() {
         request(at, true)
     }
 
+    private fun suggest(at: Cursor, suggestion: String) {
+        // The first swipe candidate is already in the editor. Keep both alternatives in place.
+        val slot = if (alternatives.isNotEmpty()) 0 else prediction.picks.indexOf(suggestion).coerceAtLeast(0)
+        keyboard.complete(slot, suggestion) {
+            edit(at, "", "$suggestion ", at.learning(suggestion, append = true), autoSpace = true)
+        }
+    }
+
     private fun request(at: Cursor, fix: Boolean) {
         job?.cancel()
         if (fix) keyboard.message("✦  Checking this line…")
         job = scope.launch {
-            if (!fix) delay(310)
+            if (!fix) {
+                delay(110)
+                if (cursor() != at) return@launch
+                val ending = memory.habits.completion(at.line)
+                if (ending != null) {
+                    suggest(at, ending)
+                    return@launch
+                }
+                delay(200)
+            }
             if (cursor() != at) return@launch
             try {
                 if (!fix) contextJob?.join()
@@ -315,9 +339,7 @@ class TaplineService : InputMethodService() {
                         edit(at, at.line, suggestion + at.line.takeLastWhile(Char::isWhitespace))
                     }
                 } else {
-                    // The first swipe candidate is already in the editor. Keep both alternatives in place.
-                    val slot = if (alternatives.isNotEmpty()) 0 else prediction.picks.indexOf(suggestion).coerceAtLeast(0)
-                    keyboard.complete(slot, suggestion) { edit(at, "", "$suggestion ", autoSpace = true) }
+                    suggest(at, suggestion)
                 }
             } catch (e: Exception) {
                 ensureActive()

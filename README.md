@@ -23,11 +23,15 @@ The first build downloads the model and runs the unit tests. You can also [run t
 
 Open Thinkum and tap **Enable Thinkum**, then **Choose keyboard**. Tap the globe to switch back.
 
-In **Practice**, type `can we meat at the park` and tap **Fix**. Tap the suggestion to change *meat* to *meet*. Backspace undoes it.
+In **Practice**, type `a penny saved` and a space. Tap ✦ to finish the saying. Backspace undoes it.
+
+To check a line, type `can we meat at the park` and tap **Fix**. Tap the suggestion to change *meat* to *meet*.
 
 ## Privacy
 
-**Learn my style** is on by default. Thinkum keeps local counts of words and word pairs, even in unsent drafts. Words you type in one app can show up as suggestions in another. Thinkum skips Practice and fields marked as passwords or private.
+**Learn my style** is on by default. After you use a phrase twice, Thinkum can suggest the rest when you type the first few words. Unsent drafts count, and suggestions can carry across apps. Practice and private fields are excluded.
+
+Thinkum saves words and word pairs locally. For longer sequences (up to ten words) it stores hashes and counts.
 
 Turn off **Learn my style** to pause learning and hide personal suggestions. **Forget learned words** deletes the counts.
 

@@ -132,7 +132,12 @@ class Keyboard(
         view.text = "✦ $text"
         view.isEnabled = true
         view.setTextColor(palette.accent)
-        view.setOnClickListener { accept() }
+        view.setOnClickListener {
+            val layout = view.layout
+            if (layout != null && (0 until layout.lineCount).any { layout.getEllipsisCount(it) > 0 }) {
+                message("✦ $text", accept)
+            } else accept()
+        }
     }
 
     fun message(text: String, accept: (() -> Unit)? = null) {
