@@ -98,37 +98,53 @@ private class Shape(points: List<Pt>) {
             }
             if (best > SAMPLES * 1.8f) return Float.MAX_VALUE
         }
-        return cost[SAMPLES] / SAMPLES + abs(length - template.length) * .022f
+        return cost[SAMPLES] / SAMPLES
     }
 }
 
+data class SwipeMatch(val word: String, val cost: Float, val gesture: Float)
+
+internal const val DIGIT_ROW = "1234567890"
+private val numberWords = listOf("401k", "403b", "720p", "1080p", "1440p", "2160p", "2fa")
+
+private fun letter(c: Char) = if (c in DIGIT_ROW) rows.first()[DIGIT_ROW.indexOf(c)] else c
+
 class Swipe(private val frequency: Map<String, Float>) {
     private fun shape(word: String): Shape? {
-        val path = word.mapNotNull(centers::get)
+        val path = word.mapNotNull { centers[letter(it)] }
         return if (path.size < 2) null else Shape(path)
     }
-    private val shapes = frequency.keys.mapNotNull { word ->
+    private val shapes = (frequency.keys.asSequence() + numberWords).mapNotNull { word ->
         shape(word)?.let { word to it }
-    }.groupBy { it.first.first() }
+    }.groupBy { letter(it.first.first()) }
 
-    fun decode(points: List<Pt>, previous: String, habits: Habits, context: WordLikelihood? = null): List<String> {
+    fun decode(points: List<Pt>, previous: String, habits: Habits, context: WordLikelihood? = null): List<String> =
+        rank(points, previous, habits, context).take(3).map { it.word }
+
+    fun rank(points: List<Pt>, previous: String, habits: Habits, context: WordLikelihood?): List<SwipeMatch> {
         if (points.size < 2) return emptyList()
         val stroke = Shape(smooth(points))
         if (stroke.length < .28f) return emptyList()
-        val hits = mutableListOf<Pair<String, Float>>()
+        val hits = mutableListOf<SwipeMatch>()
+        val long = stroke.length > 8f
+        val scale = (8f / stroke.length).coerceIn(.34f, 1f)
         val cost = FloatArray(SAMPLES + 1)
         fun consider(word: String, shape: Shape) {
-            val start = centers[word.first()] ?: return
+            val start = centers[letter(word.first())] ?: return
             val end = centers[word.last()] ?: return
             val ends = points.first().squared(start) + points.last().squared(end)
             if (ends > 3.5f || abs(shape.length - stroke.length) > 2.8f + stroke.length * .7f) return
-            val error = stroke.difference(shape, cost) + ends * .24f
+            // Cutting a corner shortens a swipe. Extra travel is stronger evidence of a missed turn.
+            val extra = stroke.length - shape.length
+            val lengthCost = if (extra > 0f) minOf(extra, 2f) * (if (long) .20f else .32f) else -extra * .02f
+            val error = stroke.difference(shape, cost) + ends * (if (long) .18f else .24f) + lengthCost
             if (error > 2.1f) return
-            val zipf = frequency[word] ?: 4.5f
-            val familiarity = (zipf - 4f) * if (context == null) .21f else .14f
+            val zipf = frequency[word] ?: if (word.first().isDigit()) 3.1f else 4.5f
+            val familiarity = (zipf - 4f) * if (context == null) .25f else .18f
             val language = context?.score(word) ?: 0f
-            val priority = familiarity + language + habits.bonus(previous, word) * .15f
-            hits.add(word to error - priority * if (stroke.length > 8f) .7f else 1f)
+            val personal = habits.bonus(previous, word) * .15f
+            val gesture = error / scale - personal
+            hits.add(SwipeMatch(word, gesture - familiarity - language * 1.3f, gesture))
         }
         for ((letter, center) in centers) {
             if (points.first().squared(center) <= 2.7f) {
@@ -136,8 +152,8 @@ class Swipe(private val frequency: Map<String, Float>) {
             }
         }
         for ((word, count) in habits.counts) {
-            if (count >= 2 && ' ' !in word && word !in frequency) shape(word)?.let { consider(word, it) }
+            if ((count >= 2 || word.length >= 4) && ' ' !in word && word !in frequency) shape(word)?.let { consider(word, it) }
         }
-        return hits.sortedBy { it.second }.take(3).map { it.first }
+        return hits.sortedBy { it.cost }.take(12)
     }
 }

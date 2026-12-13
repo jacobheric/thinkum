@@ -127,7 +127,7 @@ class Words(input: InputStream) {
         if (word.length > 22) return Prediction(emptyList())
         val personal = habits.counts[word] ?: 0
         val fixed = common[word]?.takeIf { it != word && personal < 2 }
-        val known = word in frequency || personal >= 2
+        val known = word in frequency || personal >= 2 || (personal == 1 && word.length >= 4)
         val options = mutableMapOf<String, Float>()
         fun score(candidate: String, cost: Float) {
             if (candidate == word) return
@@ -169,7 +169,8 @@ class Words(input: InputStream) {
         val completions = (likely.asSequence() + habits.favorites("").asSequence() +
             prefixes[word.first()].orEmpty().asSequence())
             .filter { it != word && it.startsWith(word) }.distinct().take(3).toList()
-        val picks = (listOfNotNull(correction) + completions.take(1) + ranked.map { it.key } + completions)
+        val literal = word.takeIf { correction != null && !known }
+        val picks = (listOfNotNull(correction, literal) + completions.take(1) + ranked.map { it.key } + completions)
             .distinct().take(3).map { it.matchCase(raw) }
         return Prediction(picks, correction?.matchCase(raw))
     }

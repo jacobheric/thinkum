@@ -134,10 +134,28 @@ class KeyboardTest {
         assertEquals("hello ", value())
         tap(".")
         assertEquals("hello.", value())
+        draft("")
+        trace("helo".map { position(it.toString()) })
+        trace(listOf(position(".")), holdMillis = 650)
+        assertEquals("hello...", value())
+        trace("you".map { position(it.toString()) })
+        assertEquals("hello...you ", value())
+        trace(listOf(position(".")), holdMillis = 650)
+        tap("Space")
+        assertEquals("hello...you... ", value())
         draft("tomorr")
         tap("tomorrow")
         assertEquals("tomorrow ", value())
         report("Swipe, punctuation and completion passed")
+        draft("")
+        for (key in listOf("?123", "2", "5", "0", "ABC", "k", "Space")) tap(key)
+        assertEquals("250k ", value())
+        draft("new ")
+        trace("rpqk".map { position(it.toString()) })
+        assertEquals("new 401k ", value())
+        tap("Backspace")
+        assertEquals("new ", value())
+        report("Mixed numbers and letters worked by tap and swipe")
     }
 
     private fun swipeSentence() {
@@ -169,6 +187,19 @@ class KeyboardTest {
         trace(listOf(t, Point(t.x + width * 9 / 10, t.y), Point(t.x + width / 5, t.y)))
         assertEquals("t", value())
         report("A drifting tap stayed a single letter")
+
+        draft("we are ")
+        Thread.sleep(300)
+        trace("seeing".map { position(it.toString()) })
+        assertEquals("we are seeing ", value())
+        trace("up".map { position(it.toString()) })
+        find("seeing → setting")
+        assertEquals("we are seeing up ", value())
+        tap("seeing → setting")
+        assertEquals("we are setting up ", value())
+        tap("Backspace")
+        assertEquals("we are seeing up ", value())
+        report("Reviewed adjacent swipes, accepted and undid the edit")
     }
 
     private fun password() {

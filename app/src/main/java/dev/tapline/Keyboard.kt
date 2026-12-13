@@ -23,6 +23,7 @@ const val BACK = "⌫"
 const val RETURN = "↵"
 const val DICTATE = "Dictate"
 const val SPACE = " "
+const val ELLIPSIS = "..."
 private const val SHIFT = "⇧"
 private const val FACE = "☺"
 private const val DIGITS = "?123"
@@ -187,7 +188,7 @@ private class Board(context: Context, val press: (String) -> Unit, val glide: (L
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
     }
-    private val symbols = listOf("1234567890", "@#\$%&-*+()", "!\"':;?/").map { row -> row.map { it.toString() } }
+    private val symbols = listOf(DIGIT_ROW, "@#\$%&-*+()", "!\"':;?/").map { row -> row.map { it.toString() } }
     private val extra = listOf("~\u0060|•√π÷×{}","£€¥^_=<>[]","\\©®™…°§").map { row -> row.map { it.toString() } }
     private val emoji = listOf(
         listOf("😂","❤️","👍","😊","🥰","😭","🙏","🙌","😍","🔥"),
@@ -250,8 +251,9 @@ private class Board(context: Context, val press: (String) -> Unit, val glide: (L
                 includeFontPadding = false
                 typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                 setOnClickListener { act(key) }
-                if (key.code == SPACE && wordsEnabled) setOnLongClickListener {
-                    press(DICTATE)
+                val alternate = longPress(key)
+                if (alternate != null) setOnLongClickListener {
+                    press(alternate)
                     true
                 }
             })
@@ -343,6 +345,15 @@ private class Board(context: Context, val press: (String) -> Unit, val glide: (L
         if (haptic) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
     }
 
+    private fun longPress(key: Key): String? = when {
+        key.code == SPACE && wordsEnabled -> DICTATE
+        key.code == "." && wordsEnabled -> ELLIPSIS
+        page != ABC -> null
+        key.code == "," -> "'"
+        key.row == 0 -> DIGIT_ROW[key.start.toInt()].toString()
+        else -> null
+    }
+
     private fun down(id: Int, pos: Pt) {
         val key = layout.filter { it.row == pos.y.toInt().coerceIn(0, 3) }
             .minByOrNull { abs(pos.x - it.start - it.size / 2) - it.size / 2 } ?: return
@@ -365,18 +376,12 @@ private class Board(context: Context, val press: (String) -> Unit, val glide: (L
                     postDelayed(this, 78)
                 }
             }.also { postDelayed(it, 470) }
-        } else if ((key.code == SPACE && wordsEnabled) ||
-            (page == ABC && (key.row == 0 || key.code == "." || key.code == ","))) {
+        } else longPress(key)?.let { alternate ->
             touch.hold = Runnable {
                 if (touch.swipe || touch.handled || touches[id] !== touch) return@Runnable
                 touch.handled = true
                 buzz()
-                press(when (key.code) {
-                    SPACE -> DICTATE
-                    "." -> "?"
-                    "," -> "'"
-                    else -> "1234567890"[key.start.toInt()].toString()
-                })
+                press(alternate)
                 updateKeys()
             }.also { postDelayed(it, 530) }
         }

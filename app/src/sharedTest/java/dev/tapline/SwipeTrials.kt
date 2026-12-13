@@ -45,7 +45,14 @@ object SwipeTrials {
             "we should go for a walk", "could you send me the address",
             "can we do that next week", "the kids are going to be late",
         )
-        return listOf(sentences.take(1), sentences.drop(1)).map { group ->
+        val conversation = listOf(
+            "the concert sounded amazing until the rain started coming through the roof",
+            "the funny part is that nobody noticed until after the inspection was over",
+            "what happens if the insurance company refuses to cover the original repair",
+            "apparently the local library has a recording studio you can reserve for free",
+            "turns out the cat was watching a squirrel on the other side of the screen",
+        )
+        return listOf(sentences.take(1), sentences.drop(1), conversation).map { group ->
             val random = Random(4287)
             var hits = 0
             var top3 = 0

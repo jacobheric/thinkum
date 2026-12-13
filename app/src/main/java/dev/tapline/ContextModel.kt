@@ -77,6 +77,23 @@ class ContextModel(private val vocab: List<String>, model: ByteBuffer) : AutoClo
         return logits
     }
 
+    suspend fun reviewSwipe(before: String, matches: List<SwipeMatch>, next: String): String? {
+        if (matches.size < 2 || matches[1].cost - matches[0].cost >= .6f) return null
+        val first = matches.first()
+        val current = ids[first.word] ?: return null
+        if (first.word in shorthand || next !in ids) return null
+        val choices = matches.drop(1).filter {
+            it.gesture - first.gesture < .55f && it.word in ids && it.word !in shorthand
+        }
+        if (choices.isEmpty()) return null
+        val prefix = tokens(before)
+        val row = scores(prefix + listOf("[MASK]", next), prefix.size)
+        // The first pass used left context. Replace that forecast with evidence from both sides.
+        fun score(match: SwipeMatch) = row[ids.getValue(match.word)] - 7f * match.gesture
+        val best = choices.maxBy(::score)
+        return best.word.takeIf { row[ids.getValue(it)] - row[current] > 2f && score(best) - score(first) > 1.6f }
+    }
+
     suspend fun proofread(text: String, habits: Habits): Correction? {
         val spans = terms.findAll(text).toList()
         val tokens = spans.map { it.value.lowercase().replace('’', '\'') }

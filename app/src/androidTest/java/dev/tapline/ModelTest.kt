@@ -86,7 +86,8 @@ class ModelTest {
                 }
             }
             assertTrue(space.performLongClick())
-            assertEquals(listOf(SPACE, SPACE, SPACE, DICTATE), pressed)
+            assertTrue(key(".").performLongClick())
+            assertEquals(listOf(SPACE, SPACE, SPACE, DICTATE, "..."), pressed)
             pressed.clear()
             key(page).performClick()
         }
@@ -164,6 +165,15 @@ class ModelTest {
             results.forEach { report(it.toString()) }
             assertTrue(results[0].hits >= 530)
             assertTrue(results[1].hits >= 805)
+            assertTrue(results[2].hits * 100 >= results[2].total * 84)
+
+            val path = "seeing".map { centers.getValue(it) }
+            val choices = swipe.rank(path, "are", Habits(), ai.forecast("we are ").likelihood)
+            assertEquals("seeing", choices.first().word)
+            assertEquals("setting", ai.reviewSwipe("we are ", choices, "up"))
+            assertNull(ai.reviewSwipe("we are ", choices, "things"))
+            assertNull(ai.reviewSwipe("we are ", choices.take(1), "up"))
+            assertNull(ai.reviewSwipe("we are ", choices.filter { it.word != "setting" }.take(2), "up"))
         }
     }
 

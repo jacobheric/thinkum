@@ -10,6 +10,7 @@ class SwipeTest {
         results.forEach { println(it) }
         assertTrue(results[0].hits >= 490)
         assertTrue(results[1].hits >= 735)
+        assertTrue(results[2].hits * 100 >= results[2].total * 73)
     }
 
     @Test fun toleratesDriftAndRecognizesShortWords() {
@@ -18,6 +19,25 @@ class SwipeTest {
         assertTrue(isGlide('w', listOf(w, Pt(w.x + .64f, w.y))))
         assertTrue(isGlide('t', "test".map { centers.getValue(it) }))
         assertFalse(isGlide('a', listOf(centers.getValue('a'))))
+    }
+
+    @Test fun digitsShareTheTopRow() {
+        for ((keys, expected) in listOf("rpqk" to "401k", "rpeb" to "403b", "work" to "work", "park" to "park")) {
+            val path = keys.map { centers.getValue(it) }
+            assertEquals(expected, EngineTest.english.swipe.decode(path, "", Habits()).first())
+        }
+    }
+
+    @Test fun newSpellingWorksAfterOneUse() {
+        val word = "zorbit"
+        val path = word.map { centers.getValue(it) }
+        val habits = Habits()
+        val swipe = EngineTest.english.swipe
+        assertFalse(word in swipe.decode(path, "", habits))
+        habits.learn("", word)
+        assertEquals(word, swipe.decode(path, "", habits).first())
+        habits.learn("", word, -1)
+        assertFalse(word in swipe.decode(path, "", habits))
     }
 
     @Test fun contextBreaksCloseCalls() {

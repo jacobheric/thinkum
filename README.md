@@ -25,7 +25,11 @@ Open Thinkum and tap **Enable Thinkum**, then **Choose keyboard**. Use Android�
 
 In **Practice**, type `a penny saved` and a space. Tap ✦ to finish the saying. Backspace undoes it.
 
-Type `can we meat at the park` and pause. Tap **meat → meet** to change the word, or keep typing to ignore it.
+Sometimes two words have the same swipe. If you get “we are seeing” and swipe “up” next, tap **seeing → setting**. Backspace undoes the edit.
+
+Hold the period for `...`. Tap space afterward if you want one.
+
+Hold a top-row letter for its number. A few terms also work in one swipe, like `401k` across `r p q k`. Use **?123** for other numbers.
 
 Hold the spacebar to dictate. The first time, allow microphone access and hold it again. Speak when you see **Listening**. Pause or tap space to finish. **Cancel** discards the whole take.
 
@@ -35,7 +39,7 @@ Thinkum shows suggestions from your Android autofill provider, including Bitward
 
 Dictation uses Android’s on-device English speech recognition. Thinkum doesn’t save audio or fall back to a cloud service.
 
-**Learn my style** is on by default. After you use a phrase twice, Thinkum can suggest the rest when you type the first few words. Unsent drafts count, and suggestions can carry across apps. Practice and private fields are excluded.
+**Learn my style** is on by default. Spell a new word of four or more letters once to add it to the swipe dictionary. If Thinkum tries to correct it, tap your spelling. Use a phrase twice and Thinkum can suggest the rest. Unsent drafts count, and suggestions can carry across apps. Practice and private fields are excluded.
 
 Thinkum saves words and word pairs locally. For longer sequences (up to ten words) it stores hashes and counts.
 
