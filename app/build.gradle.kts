@@ -10,8 +10,8 @@ android {
         applicationId = "dev.tapline"
         minSdk = 31
         targetSdk = 36
-        versionCode = 13
-        versionName = "0.12.1"
+        versionCode = 14
+        versionName = "0.13"
         ndk.abiFilters += "arm64-v8a"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

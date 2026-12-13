@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.inputmethodservice.InputMethodService
 import android.os.Bundle
+import android.os.SystemClock
 import android.speech.SpeechRecognizer
 import android.view.KeyEvent
 import android.view.View
@@ -53,7 +54,8 @@ private data class Undo(
     val original: String,
     val learned: Pair<String, String>?,
     val matches: List<SwipeMatch>,
-    val restore: List<Pair<String, String>>
+    val restore: List<Pair<String, String>>,
+    val added: List<Pair<String, String>>
 )
 
 class TaplineService : InputMethodService() {
@@ -77,6 +79,11 @@ class TaplineService : InputMethodService() {
     private var job: Job? = null
     private var contextJob: Job? = null
     private var forecast: ContextModel.Forecast? = null
+    private val reviewWorker = Dispatchers.IO.limitedParallelism(1)
+    private var remoteJob: Job? = null
+    private var recent = SwipeReview()
+    private var lastRequest = 0L
+    private var retryAfter = 0L
     private var useContext = true
     private var pendingSpace = false
     private var shown = false
@@ -104,6 +111,7 @@ class TaplineService : InputMethodService() {
             cancelDictation()
             refresh(swipes = alternatives)
         }
+        keyboard.onTyping = { remoteJob?.cancel() }
         return keyboard
     }
 
@@ -156,11 +164,13 @@ class TaplineService : InputMethodService() {
     }
 
     override fun onWindowHidden() {
+        resetReview()
         cancelDictation()
         super.onWindowHidden()
     }
 
     private fun clear() {
+        resetReview()
         cancelDictation()
         shown = false
         contextJob?.cancel()
@@ -208,7 +218,9 @@ class TaplineService : InputMethodService() {
         }
     }
 
-    private fun refresh(at: Cursor? = cursor(), swipes: List<String> = emptyList(), previous: Undo? = null) {
+    private fun refresh(at: Cursor? = cursor(), swipes: List<String> = emptyList(), previous: Undo? = null,
+                        history: SwipeReview = SwipeReview()) {
+        resetReview()
         if (dictation != null) return
         job?.cancel()
         active = at
@@ -234,6 +246,71 @@ class TaplineService : InputMethodService() {
             }
         }
         if (at.canSuggest(mode) && settings.getBoolean(PHRASES, true)) suggest(at, previous)
+        if (history.words.isNotEmpty() && canReview(at)) {
+            recent = history
+            if (history.words.size >= REVIEW_MIN && at.word.isEmpty()) scheduleReview(at, history)
+        }
+    }
+
+    private fun resetReview() {
+        remoteJob?.cancel()
+        remoteJob = null
+        recent = SwipeReview()
+    }
+
+    private fun canReview(at: Cursor): Boolean =
+        shown && dictation == null && !mode.private && mode.words && at.after.isEmpty() &&
+            (at.line.isEmpty() || at.allowContext) && currentInputEditorInfo?.let { remoteAllowed(it, settings) } == true
+
+    private fun scheduleReview(at: Cursor, history: SwipeReview) {
+        remoteJob = scope.launch {
+            if (SystemClock.elapsedRealtime() < retryAfter) return@launch
+            delay(maxOf(850L, lastRequest + 3000L - SystemClock.elapsedRealtime()))
+            if (!canReview(at) || cursor() != at || recent !== history) return@launch
+            lastRequest = SystemClock.elapsedRealtime()
+            val changes = try {
+                val rows = history.words.map { it.choices }
+                val selected = withContext(reviewWorker) { reviewOnline(rows) }
+                settings.edit().putString(REVIEW_STATUS, "Last review succeeded.").apply()
+                history.corrections(selected)
+            } catch (e: Exception) {
+                ensureActive()
+                if (!canReview(at)) return@launch
+                val status = (e as? ReviewFailure)?.status
+                val message = when (status) {
+                    401, 403 -> "Check the API key or model access."
+                    429 -> "OpenAI is rate limiting requests or the account needs credit."
+                    else -> "The last review couldn’t finish. Local typing still works."
+                }
+                settings.edit().putString(REVIEW_STATUS, message).apply()
+                retryAfter = SystemClock.elapsedRealtime() + if (status in listOf(401, 403, 429)) 60000L else 5000L
+                return@launch
+            }
+            if (changes.isEmpty() || !canReview(at) || recent !== history || cursor() != at) return@launch
+            job?.cancel()
+            showChange(at, history, changes)
+        }
+    }
+
+    private fun showChange(at: Cursor, history: SwipeReview, changes: List<Correction>) {
+        val change = changes.firstOrNull() ?: return
+        keyboard.offer(0, "✦ ${change.label}") {
+            if (active != at || !canReview(at) || cursor() != at) return@offer
+            val updated = history.applying(change)
+            val original = at.before.substring(change.start)
+            val text = change.replacement + original.drop(change.original.length)
+            val restore = history.words.mapNotNull { it.learned }
+            val added = updated.words.mapNotNull { it.learned }
+            if (!edit(at, original, text, autoSpace = pendingSpace, restore = restore, added = added)) return@offer
+            val next = active ?: return@offer
+            if (next.before != change.applyTo(at.before)) return@offer
+            val shift = change.replacement.length - change.original.length
+            val more = changes.drop(1).map { it.copy(start = it.start + shift) }
+            if (more.isNotEmpty()) {
+                job?.cancel()
+                showChange(next, updated, more)
+            }
+        }
     }
 
     private fun replace(ic: InputConnection, old: String, new: String): Boolean {
@@ -250,17 +327,25 @@ class TaplineService : InputMethodService() {
 
     private fun edit(at: Cursor, old: String, new: String, learned: Pair<String, String>? = null,
                      canUndo: Boolean = true, matches: List<SwipeMatch> = emptyList(), autoSpace: Boolean = false,
-                     restore: List<Pair<String, String>> = emptyList()): Boolean {
+                     restore: List<Pair<String, String>> = emptyList(),
+                     added: List<Pair<String, String>> = emptyList(), keepHistory: Boolean = false): Boolean {
         val ic = currentInputConnection ?: return false
         if (!at.before.endsWith(old) || at != cursor() || !replace(ic, old, new)) return false
         restore.forEach { memory.learn(it.first, it.second, -1) }
         learned?.let { memory.learn(it.first, it.second) }
+        added.forEach { memory.learn(it.first, it.second) }
         val after = cursor()
         val previous = undo?.takeIf { useContext && matches.isNotEmpty() && it.cursor == at && it.matches.isNotEmpty() }
         undo = if (canUndo && after != null && after.before.endsWith(new))
-            Undo(after, new, old, learned, matches, restore) else null
+            Undo(after, new, old, learned, matches, restore, added) else null
         pendingSpace = autoSpace
-        refresh(after, matches.take(3).map { keyboard.casing(it.word) }, previous)
+        val history = when {
+            after == null || active != at -> SwipeReview()
+            matches.isNotEmpty() && canReview(after) -> recent.add(at, after, new.trim(), matches, learned)
+            keepHistory -> recent
+            else -> SwipeReview()
+        }
+        refresh(after, matches.take(3).map { keyboard.casing(it.word) }, previous, history)
         return true
     }
 
@@ -271,6 +356,7 @@ class TaplineService : InputMethodService() {
 
     private fun dictate() {
         if (!shown || !mode.words) return
+        resetReview()
         job?.cancel()
         keyboard.autofill.clear()
         val at = cursor() ?: return keyboard.message("Place the cursor where you want to dictate")
@@ -316,6 +402,7 @@ class TaplineService : InputMethodService() {
         if (key == BACK && last != null) {
             if (replace(ic, last.changed, last.original)) {
                 last.learned?.let { memory.learn(it.first, it.second, -1) }
+                last.added.forEach { memory.learn(it.first, it.second, -1) }
                 last.restore.forEach { memory.learn(it.first, it.second) }
                 literal = cursor()
             }
@@ -324,7 +411,7 @@ class TaplineService : InputMethodService() {
         }
         val punctuation = key == ELLIPSIS || (key.length == 1 && key[0] in ".,?!;:")
         if (at != null && strip && punctuation) {
-            edit(at, " ", key, canUndo = false)
+            edit(at, " ", key, canUndo = false, keepHistory = true)
             return
         }
         if (at != null && at.clean && at.word.isNotEmpty() && (key == SPACE || punctuation)) {
@@ -338,7 +425,7 @@ class TaplineService : InputMethodService() {
             }
             if (ic.commitText(key, 1)) learned?.let { memory.learn(it.first, it.second) }
             literal = null
-            refresh()
+            refresh(history = if (at == active) recent else SwipeReview())
             return
         }
         when (key) {
@@ -347,7 +434,9 @@ class TaplineService : InputMethodService() {
             else -> ic.commitText(key, 1)
         }
         literal = null
-        refresh()
+        val keep = at != null && active == at && (punctuation || key == SPACE ||
+            (at.chunk.isEmpty() && key.lowercase() in listOf("a", "i")))
+        refresh(history = if (keep) recent else SwipeReview())
     }
 
     private fun glide(path: List<Pt>) {
@@ -355,9 +444,11 @@ class TaplineService : InputMethodService() {
         val at = cursor() ?: return
         val prior = at.before.trimEnd(' ').words().lastOrNull().orEmpty()
         val scores = forecast?.likelihood?.takeIf { at == active }
-        val matches = words?.swipe?.rank(path, prior, memory.habits, scores).orEmpty()
+        val limit = if (canReview(at)) REVIEW_CHOICES else 12
+        val matches = words?.swipe?.rank(path, prior, memory.habits, scores, limit).orEmpty()
         val best = matches.firstOrNull()?.word?.let(keyboard::casing)
         if (best == null) {
+            resetReview()
             job?.cancel()
             keyboard.message("Didn't catch that swipe. Try again.")
             return
@@ -404,7 +495,7 @@ class TaplineService : InputMethodService() {
         if (!at.line.endsWith(suffix)) return false
         val prefix = at.line.dropLast(suffix.length)
         val replacement = withContext(worker) {
-            getModel().reviewSwipe(prefix, previous.matches, next.lowercase())
+            getModel().reviewSwipe(prefix, previous.matches.take(12), next.lowercase())
         }?.matchCase(word) ?: return false
         if (cursor() != at || undo !== current) return false
         keyboard.offer(0, "$word → $replacement") {

@@ -112,6 +112,44 @@ class KeyboardTest {
         password()
     }
 
+    @Test fun liveReview() {
+        org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("online") == "yes")
+        runOnKeyboard {
+            val height = imeHeight()
+            val keys = listOf("we", "are", "seeing", "up", "the", "tent")
+            val positions = keys.flatMap { it.toList() }.distinct().associateWith { position(it.toString()) }
+            fun sentence() {
+                draft("")
+                for (word in keys) {
+                    trace(word.map { positions.getValue(it) })
+                    Thread.sleep(140)
+                }
+            }
+            sentence()
+            val original = value()
+            assertEquals("we are seeing up the tent ", original)
+            val label = "✦ seeing → setting"
+            val start = SystemClock.uptimeMillis()
+            find(label, 20000)
+            report("GPT suggestion after ${SystemClock.uptimeMillis() - start} ms")
+            assertEquals(original, value())
+            assertEquals(height, imeHeight())
+            tap(label)
+            if (value() == original) tap(label)
+            assertEquals("we are setting up the tent ", value())
+            tap("Backspace")
+            assertEquals(original, value())
+            report("Paid review, explicit accept and undo passed")
+            sentence()
+            Thread.sleep(1200)
+            draft("different text")
+            Thread.sleep(4200)
+            assertEquals("different text", value())
+            assertFalse(layout().any { it.text?.toString() == label })
+            report("Stale remote response stayed hidden")
+        }
+    }
+
     private fun typing() {
         val space = position("Space")
         val oldSpace = position("t").x

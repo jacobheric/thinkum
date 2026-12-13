@@ -112,6 +112,13 @@ class Keyboard(
         isFocusable = true
     }
 
+    var onTyping: (() -> Unit)? = null
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN && event.y >= board.top) onTyping?.invoke()
+        return super.dispatchTouchEvent(event)
+    }
+
     fun reset(mode: Mode) {
         val h = if (short) 160 else if (context.settings.getBoolean(ROOMY, true)) 256 else 228
         if (board.layoutParams.height != context.dp(h)) {

@@ -121,7 +121,23 @@ class MainActivity : Activity() {
         }, 14)
         body.add(practice, 3, dp(118))
         body.add(text("Type “can we meat at the park” and pause. Tap “meat → meet” to accept the change. Backspace undoes it.", 14f, palette.secondary), 10)
-        body.add(text("English model built in  ·  Works offline", 14f, palette.accent, true), 12)
+        body.add(text("OpenAI", 21f, palette.text, true), 20)
+        body.add(text("After four swiped words and a pause, Thinkum can send up to 12 swipes’ candidate words and scores to OpenAI. These can reveal unsent drafts in any ordinary text field. API charges apply.", 14f, palette.secondary), 8)
+        if (settings.contains(REVIEW_SECRET)) {
+            body.toggle(REVIEW_ENABLED, "Review swipes with GPT", false)
+            body.add(text("Tap a ✦ correction to accept it. Backspace undoes it. Typing continues offline when review is off or unavailable.", 14f, palette.secondary), 4)
+            settings.getString(REVIEW_STATUS, null)?.let { body.add(text(it, 14f, palette.accent), 8) }
+            body.add(button("Remove key from phone") {
+                AlertDialog.Builder(this).setTitle("Remove the encrypted key?")
+                    .setMessage("This turns off GPT review. You’ll need USB to set it up again.")
+                    .setNegativeButton("Cancel", null).setPositiveButton("Remove") { _, _ ->
+                        removeReviewKey()
+                        recreate()
+                    }.show()
+            }, 12, dp(46))
+        } else {
+            body.add(text("Offline only. Set up a personal key over USB to enable GPT review.", 14f, palette.accent, true), 8)
+        }
         body.add(text("Typing", 21f, palette.text, true), 24)
         body.toggle(AUTO, "Correct typos on space")
         body.toggle(CONTEXT, "Use context for swipes")

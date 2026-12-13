@@ -102,7 +102,7 @@ private class Shape(points: List<Pt>) {
     }
 }
 
-data class SwipeMatch(val word: String, val cost: Float, val gesture: Float)
+data class SwipeMatch(val word: String, val cost: Float, val gesture: Float, val personalWord: Boolean = false)
 
 internal const val DIGIT_ROW = "1234567890"
 private val numberWords = listOf("401k", "403b", "720p", "1080p", "1440p", "2160p", "2fa")
@@ -121,7 +121,7 @@ class Swipe(private val frequency: Map<String, Float>) {
     fun decode(points: List<Pt>, previous: String, habits: Habits, context: WordLikelihood? = null): List<String> =
         rank(points, previous, habits, context).take(3).map { it.word }
 
-    fun rank(points: List<Pt>, previous: String, habits: Habits, context: WordLikelihood?): List<SwipeMatch> {
+    fun rank(points: List<Pt>, previous: String, habits: Habits, context: WordLikelihood?, limit: Int = 12): List<SwipeMatch> {
         if (points.size < 2) return emptyList()
         val stroke = Shape(smooth(points))
         if (stroke.length < .28f) return emptyList()
@@ -129,7 +129,7 @@ class Swipe(private val frequency: Map<String, Float>) {
         val long = stroke.length > 8f
         val scale = (8f / stroke.length).coerceIn(.34f, 1f)
         val cost = FloatArray(SAMPLES + 1)
-        fun consider(word: String, shape: Shape) {
+        fun consider(word: String, shape: Shape, personalWord: Boolean = false) {
             val start = centers[letter(word.first())] ?: return
             val end = centers[word.last()] ?: return
             val ends = points.first().squared(start) + points.last().squared(end)
@@ -144,7 +144,7 @@ class Swipe(private val frequency: Map<String, Float>) {
             val language = context?.score(word) ?: 0f
             val personal = habits.bonus(previous, word) * .15f
             val gesture = error / scale - personal
-            hits.add(SwipeMatch(word, gesture - familiarity - language * 1.3f, gesture))
+            hits.add(SwipeMatch(word, gesture - familiarity - language * 1.3f, gesture, personalWord))
         }
         for ((letter, center) in centers) {
             if (points.first().squared(center) <= 2.7f) {
@@ -152,8 +152,8 @@ class Swipe(private val frequency: Map<String, Float>) {
             }
         }
         for ((word, count) in habits.counts) {
-            if ((count >= 2 || word.length >= 4) && ' ' !in word && word !in frequency) shape(word)?.let { consider(word, it) }
+            if ((count >= 2 || word.length >= 4) && ' ' !in word && word !in frequency) shape(word)?.let { consider(word, it, personalWord = true) }
         }
-        return hits.sortedBy { it.cost }.take(12)
+        return hits.sortedBy { it.cost }.take(limit)
     }
 }

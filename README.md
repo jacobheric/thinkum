@@ -6,7 +6,7 @@ I got tired of fixing every other word I swiped, so I built my own Android keybo
 
 Swipe from halfway between `i` and `o` to `f`. After “what” you probably meant *if*. After “a cup” you probably meant *of*.
 
-Thinkum uses the shape of your swipe, [English word frequencies](app/src/main/assets/NOTICE.md) and a small language model called [DistilBERT](app/src/main/assets/MODEL.txt) to make that call. It runs offline and has no internet permission.
+Thinkum uses the shape of your swipe, [English word frequencies](app/src/main/assets/NOTICE.md) and a small language model called [DistilBERT](app/src/main/assets/MODEL.txt) to make that call. The first guess always runs on the phone.
 
 ## Install
 
@@ -37,7 +37,16 @@ Thinkum shows suggestions from your Android autofill provider, including Bitward
 
 Tap **Swipe test** next to Practice to check 32 swipes. The test saves only its latest run on the phone, including swipe paths and guesses. Tap **Delete results** to clear it. You can [compare guesses over USB](bench/README.md#compare-a-swipe-test).
 
+## Optional GPT review
+
+After four swiped words, pause for a moment. If GPT spots a likely mistake, tap **✦ old → new** to accept it. Backspace undoes the change. Keep typing to ignore it.
+
+[Set up a personal key over USB](bench/README.md#live-review) to try this. It’s off on a fresh install. **Review swipes with GPT** sends up to 64 possible words per swipe and their scores to OpenAI for the last 12 swipes. These can reveal unsent drafts across apps, even in encrypted chats. API charges apply.
+
 ## Privacy
+
+The app has internet permission for GPT review. Review skips fields marked as passwords, private input, email addresses and URLs. The request excludes touch paths, surrounding editor text and custom dictionary entries. Turn review off or remove the key in Thinkum. [OpenAI’s API data controls](https://developers.openai.com/api/docs/guides/your-data) apply to requests already sent.
+
 
 Dictation uses Android’s on-device English speech recognition. Thinkum doesn’t save audio or fall back to a cloud service.
 
