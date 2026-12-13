@@ -5,6 +5,7 @@ import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.text.TextUtils
 import android.util.TypedValue
@@ -159,6 +160,21 @@ class Keyboard(
         status.setOnClickListener { accept?.invoke() }
         status.visibility = VISIBLE
         cancel.visibility = VISIBLE
+    }
+
+    fun protectLetterRows() {
+        // In the exercise the board lives in an activity, outside Android’s IME window.
+        board.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
+            systemGestureExclusionRects = listOf(Rect(0, top, width, top + (bottom - top) * 3 / 4))
+        }
+    }
+
+    fun prompt(word: String) {
+        candidates.visibility = GONE
+        status.visibility = VISIBLE
+        status.text = word
+        status.isEnabled = false
+        cancel.visibility = GONE
     }
 
     fun shift(on: Boolean) = board.autoShift(on)

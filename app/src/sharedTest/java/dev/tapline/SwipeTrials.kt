@@ -5,7 +5,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 object SwipeTrials {
-    private fun trace(word: String, random: Random): List<Pt> {
+    fun trace(word: String, random: Random): List<Pt> {
         fun noise(radius: Float) = random.nextGaussian().toFloat() * radius
         val dx = noise(.18f)
         val dy = noise(.14f)

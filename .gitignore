@@ -28,3 +28,7 @@ captures/
 .externalNativeBuild/
 .cxx/
 preview*.png
+
+__pycache__/
+*.pyc
+calibration*.json

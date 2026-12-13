@@ -35,6 +35,8 @@ Hold the spacebar to dictate. The first time, allow microphone access and hold i
 
 Thinkum shows suggestions from your Android autofill provider, including Bitwarden, in the same row. [Chrome has its own autofill setting](https://support.google.com/chrome/answer/142893?co=GENIE.Platform%3DAndroid&hl=en).
 
+Tap **Swipe test** next to Practice to check 32 swipes. The test saves only its latest run on the phone, including swipe paths and guesses. Tap **Delete results** to clear it. You can [compare guesses over USB](bench/README.md#compare-a-swipe-test).
+
 ## Privacy
 
 Dictation uses Android’s on-device English speech recognition. Thinkum doesn’t save audio or fall back to a cloud service.

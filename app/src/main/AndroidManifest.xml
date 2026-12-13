@@ -18,6 +18,8 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".CalibrationActivity" android:exported="false"
+            android:windowSoftInputMode="stateAlwaysHidden" />
         <activity android:name=".MicrophoneActivity" android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:taskAffinity="" android:excludeFromRecents="true" />

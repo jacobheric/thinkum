@@ -110,6 +110,10 @@ class MainActivity : Activity() {
         body.add(LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(text("Practice", 21f, palette.text, true), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            addView(text("Swipe test", 15f, palette.accent, true).apply {
+                setPadding(dp(12), dp(14), dp(12), dp(14))
+                setOnClickListener { startActivity(Intent(this@MainActivity, CalibrationActivity::class.java)) }
+            })
             addView(text("Clear", 15f, palette.accent).apply {
                 setPadding(dp(15), dp(12), dp(6), dp(12))
                 setOnClickListener { practice.text.clear() }
